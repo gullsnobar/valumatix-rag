@@ -218,6 +218,36 @@ async def test_signup_validates_email_and_password(
     _assert_error(signup, 422, "validation_error")
 
 
+async def test_signup_is_rate_limited(
+    auth_api: tuple[httpx.AsyncClient, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Throttle account creation per client, because each signup runs bcrypt."""
+
+    client, prefix = auth_api
+    monkeypatch.setattr(get_settings(), "rate_limit_signup", "2/minute")
+    for index in range(2):
+        await _signup(client, f"{prefix}limited{index}@example.com")
+    response = await client.post(
+        "/auth/signup", json={"email": f"{prefix}limited2@example.com", "password": _PASSWORD}
+    )
+    _assert_error(response, 429, "rate_limited")
+
+
+async def test_limits_are_public_and_samples_are_throttled(
+    auth_api: tuple[httpx.AsyncClient, str],
+) -> None:
+    """Publish the upload limit for the web client and document the new 429 responses."""
+
+    client, _ = auth_api
+    response = await client.get("/limits")
+    assert response.status_code == 200
+    assert response.json() == {"max_upload_mb": get_settings().max_upload_mb}
+    paths = (await client.get("/openapi.json")).json()["paths"]
+    assert "security" not in paths["/limits"]["get"]
+    assert "429" in paths["/auth/signup"]["post"]["responses"]
+    assert "429" in paths["/documents/samples"]["post"]["responses"]
+
+
 async def test_swagger_declares_bearer_security_and_health_is_public(
     auth_api: tuple[httpx.AsyncClient, str],
 ) -> None:

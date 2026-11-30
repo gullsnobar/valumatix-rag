@@ -183,6 +183,12 @@ class HealthOut(BaseModel):
     )
 
 
+class LimitsOut(BaseModel):
+    """Expose limits that clients check before sending a request."""
+
+    max_upload_mb: int = Field(description="Largest accepted upload, in 1,024 × 1,024-byte units.")
+
+
 class AskRequest(BaseModel):
     """Accept a single question and an optional retrieval limit."""
 
