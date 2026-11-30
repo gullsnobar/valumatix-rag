@@ -83,8 +83,10 @@ ollama pull qwen2.5:3b
    docker compose up -d
    py -3.12 -m venv .venv
    .\.venv\Scripts\Activate.ps1
-   python -m pip install -r requirements.txt
+   python -m pip install -r requirements-dev.txt
    ```
+
+   `requirements.txt` lists only the runtime packages that Vercel installs. Vercel serves the app without uvicorn, so `requirements-dev.txt` adds uvicorn, pytest, and Jupyter on top of it.
 
 4. Install the frontend dependencies.
 
@@ -96,20 +98,26 @@ ollama pull qwen2.5:3b
 
 ## Configuration
 
-Backend settings load from the repository-root `.env` or the process environment. The example contains placeholders. Keep values marked **Secret** in the private configuration. For a different API origin, set `VITE_API_URL` in `frontend/.env.local`.
+Backend settings load from the repository-root `.env` or the process environment. The example contains placeholders. Keep values marked **Secret** in the private configuration. Development reads `VITE_API_URL` from `frontend/.env.development`; override it in `frontend/.env.development.local`. The defaults keep the local Docker and Ollama setup; [DEPLOYMENT.md](DEPLOYMENT.md) lists the production values.
 
 | Environment variable | Default or requirement | Meaning |
 | --- | --- | --- |
-| `POSTGRES_USER` | Required, example `rag` | Docker database user |
-| `POSTGRES_PASSWORD` | Required, **Secret** | Docker database password |
-| `POSTGRES_DB` | Required, example `rag` | Docker database name |
-| `DATABASE_URL` | Required, **Secret** | SQLAlchemy async connection URL. The local example uses `postgresql+asyncpg` and host port `5433` |
+| `POSTGRES_USER` | Optional, example `rag` | Docker database user, read by `docker compose` |
+| `POSTGRES_PASSWORD` | Optional, **Secret** | Docker database password, read by `docker compose` |
+| `POSTGRES_DB` | Optional, example `rag` | Docker database name, read by `docker compose` |
+| `DATABASE_URL` | Required, **Secret** | Database URL. The local example uses `postgresql+asyncpg` and host port `5433`. Neon's `postgresql://…?sslmode=require&channel_binding=require` form is converted for asyncpg |
+| `SERVERLESS` | `false` | Opens a database connection per request (`NullPool`) for serverless hosts |
+| `EMBED_PROVIDER` | `ollama` | Embedding provider, `ollama` or `jina` |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Local embedding and fallback chat origin |
 | `EMBED_MODEL` | `bge-m3` | Ollama embedding model |
+| `JINA_API_KEY` | Required for `jina`, **Secret** | Jina AI embedding credential |
+| `JINA_MODEL` | `jina-embeddings-v3` | Jina embedding model |
+| `JINA_BASE_URL` | `https://api.jina.ai/v1` | Jina API base |
 | `EMBED_DIMENSIONS` | `1024` | Expected vector length and stored column dimension |
-| `EMBEDDING_BATCH_SIZE` | `16` | Texts per embedding request |
-| `FALLBACK_LLM_MODEL` | `qwen2.5:3b` | Ollama chat model |
-| `LLM_FALLBACK_ENABLED` | `true` | Enables Ollama generation fallback |
+| `EMBEDDING_BATCH_SIZE` | `16` | Texts per Ollama embedding request. Jina requests use 32 |
+| `FALLBACK_PROVIDER` | `ollama` | Generation fallback after Groq fails: `ollama`, `groq` (secondary Groq model), or `none` |
+| `FALLBACK_LLM_MODEL` | `qwen2.5:3b` | Ollama fallback chat model |
+| `GROQ_FALLBACK_MODEL` | `qwen/qwen3.8-27b` | Secondary Groq model for `FALLBACK_PROVIDER=groq`, reported as `groq-fallback` |
 | `LLM_PROVIDER` | `groq` | Compatibility setting. Provider order is defined by `ChatClient` |
 | `GROQ_BASE_URL` | `https://api.groq.com/openai/v1` | Groq OpenAI-compatible API base |
 | `GROQ_API_KEY` | Required, **Secret** | Groq credential for generation, Prompt Guard, and judging |
@@ -129,7 +137,7 @@ Backend settings load from the repository-root `.env` or the process environment
 | `RETRIEVAL_MODE` | `hybrid` | Dense-only or dense plus keyword search |
 | `CANDIDATE_K` | `20` | Candidate limit per search before truncation or fusion |
 | `RRF_K` | `60` | Reciprocal rank fusion constant |
-| `MIN_SIMILARITY` | `0.45` | Minimum best cosine similarity across returned passages |
+| `MIN_SIMILARITY` | `0.45` | Minimum best cosine similarity across returned passages. Production with Jina uses `0.314` |
 | `MAX_QUESTION_CHARS` | `1000` | Maximum trimmed question length |
 | `RATE_LIMIT_ASK` | `20/minute` | Per-client limit shared by both ask routes |
 | `RATE_LIMIT_UPLOAD` | `30/minute` | Per-client document upload limit |
@@ -140,8 +148,8 @@ Backend settings load from the repository-root `.env` or the process environment
 | `HTTP_TIMEOUT_SECONDS` | `30.0` | Timeout passed to provider HTTP clients |
 | `HTTP_MAX_RETRIES` | `3` | Total attempts under the transient-error retry policy |
 | `DATABASE_TIMEOUT_SECONDS` | `30.0` | Pool, connection, and command timeout |
-| `CORS_ALLOWED_ORIGIN` | `http://localhost:5173` | Single permitted browser origin |
-| `VITE_API_URL` | `http://127.0.0.1:8000` | Frontend API origin |
+| `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated permitted browser origins |
+| `VITE_API_URL` | `http://127.0.0.1:8000` in `frontend/.env.development` | Frontend API origin. Production builds fail without it |
 
 ## Running the service
 
@@ -193,7 +201,7 @@ From the activated Python environment with PostgreSQL running, run:
 python -m pytest -q
 ```
 
-The current suite passed **117 cases**, including 78 unit cases and 39 API cases. It covers extraction, chunking, retrieval, guardrails, evaluation metrics, uploads and sample loading, cascading deletes, JWT and ownership, SSE, rate limits, fallback, and telemetry. API tests use real PostgreSQL with fake embedding and generation clients, so they avoid live model calls.
+The current suite passed **146 cases**, including 107 unit cases and 39 API cases. It covers extraction, chunking, retrieval, guardrails, evaluation metrics, uploads and sample loading, cascading deletes, JWT and ownership, SSE, rate limits, fallback providers, Jina embeddings, Neon URL handling, CORS, and telemetry. API tests use real PostgreSQL with fake embedding and generation clients, so they avoid live model calls.
 
 Run `npm run lint` and `npm run build` from `frontend/` for the web client.
 
@@ -209,7 +217,7 @@ python -m evals.judge_check --export
 python -m evals.judge_check --score
 ```
 
-Use `--no-cache` for a fresh answer and judge run. Retrieval-only mode skips generation and judging. Either run updates `evals/results/latest_summary.json`, and the timestamped artifacts preserve the full runs. For the golden set, ranking comparison, before/after results, and remaining failures, see [EVAL.md](EVAL.md).
+Use `--no-cache` for a fresh answer and judge run. Retrieval-only mode skips generation and judging. Either run updates `evals/results/latest_summary.json`, and the timestamped artifacts preserve the full runs. With `EMBED_PROVIDER=jina`, the files are tagged instead (`latest_summary_jina.json`, `retrieval_jina_<timestamp>.json`), so the bge-m3 baseline stays intact. For the golden set, ranking comparison, before/after results, and remaining failures, see [EVAL.md](EVAL.md).
 
 ## Screenshots
 
@@ -257,8 +265,11 @@ tests/
   api/                 FastAPI integration tests
 plans/                 Original development plan
 docs/                  Demo script, graph, screenshots, and AI disclosure
+index.py               Vercel entry point for the FastAPI app
+vercel.json            Vercel function settings for the backend
 DESIGN.md              Design decisions and trade-offs
 EVAL.md                Recorded evaluation results
+DEPLOYMENT.md          Free deployment on Vercel, Neon, and Jina
 docker-compose.yml     Local PostgreSQL and pgvector
 ```
 
@@ -268,4 +279,4 @@ See the [AI usage disclosure](docs/ai-usage/README.md) for tools, model details,
 
 ## Deployment
 
-Not deployed.
+Not deployed yet. [DEPLOYMENT.md](DEPLOYMENT.md) walks through a free setup: the API and the web client on Vercel, PostgreSQL with pgvector on Neon, and Jina AI embeddings.

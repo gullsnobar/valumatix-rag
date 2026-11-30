@@ -23,26 +23,40 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.pool import NullPool
 
-from app.config import PUBLIC_OWNER_ID, get_settings
+from app.config import PUBLIC_OWNER_ID, Settings, get_settings
 from app.errors import ExternalServiceError
 
 logger = logging.getLogger(__name__)
 _settings = get_settings()
 DOCUMENT_HASH_CONSTRAINT = "uq_documents_owner_sha256"
 
-engine = create_async_engine(
-    _settings.database_url,
-    pool_pre_ping=True,
-    hide_parameters=True,
-    pool_timeout=_settings.database_timeout_seconds,
-    connect_args={
-        "timeout": _settings.database_timeout_seconds,
-        "command_timeout": _settings.database_timeout_seconds,
-    },
-)
+
+def build_engine(settings: Settings) -> AsyncEngine:
+    """Create the async engine, opening a connection per checkout on serverless hosts."""
+
+    database = settings.database
+    # A pool would outlive the request on a frozen serverless instance and hold stale sockets.
+    pooling = (
+        {"poolclass": NullPool} if settings.serverless
+        else {"pool_pre_ping": True, "pool_timeout": settings.database_timeout_seconds}
+    )
+    return create_async_engine(
+        database.url,
+        hide_parameters=True,
+        connect_args={
+            "timeout": settings.database_timeout_seconds,
+            "command_timeout": settings.database_timeout_seconds,
+            **database.connect_args,
+        },
+        **pooling,
+    )
+
+
+engine = build_engine(_settings)
 SessionFactory = async_sessionmaker(engine, expire_on_commit=False)
 
 

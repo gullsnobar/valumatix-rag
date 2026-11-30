@@ -23,7 +23,7 @@ from app.db import AskLog, Document, SessionFactory, engine, init_db
 from app.errors import NoExtractableTextError, RagServiceError, RateLimitedError
 from app.ingestion.extractors import SUPPORTED_EXTENSIONS
 from app.ingestion.pipeline import ingest_document
-from app.llm_client import ChatClient, EmbeddingClient
+from app.llm_client import ChatClient, EmbeddingClient, EmbeddingKind
 from app.retrieval import retrieve
 from app.schemas import AskRequest
 from evals.judge import MAX_RATE_RETRIES, JudgeClient, summarize_judgements
@@ -85,7 +85,7 @@ class _QuestionEmbeddings(EmbeddingClient):
     def __init__(self, vectors: dict[str, list[float]]) -> None:
         self._vectors = vectors
 
-    async def embed(self, texts: list[str]) -> list[list[float]]:
+    async def embed(self, texts: list[str], kind: EmbeddingKind) -> list[list[float]]:
         return [self._vectors[text] for text in texts]
 
 
@@ -213,7 +213,13 @@ def _config_signature(config: str, settings: Settings, corpus_digest: str) -> Pa
         "configuration": config,
         "corpus_digest": corpus_digest,
         **{field: getattr(settings, field) for field in fields},
+        # Ollama keeps the previous value so existing cached results stay valid.
+        "embed_model": _embedding_model(settings),
     }
+
+
+def _embedding_model(settings: Settings) -> str:
+    return settings.jina_model if settings.embed_provider == "jina" else settings.embed_model
 
 
 async def _measure_answers(
@@ -222,7 +228,7 @@ async def _measure_answers(
 ) -> list[Payload]:
     strategy, mode = winner.split("+")
     configuration = settings.model_copy(update={
-        "chunk_strategy": strategy, "retrieval_mode": mode, "llm_fallback_enabled": False,
+        "chunk_strategy": strategy, "retrieval_mode": mode, "fallback_provider": "none",
     })
     signature = _config_signature(winner, configuration, corpus_digest)
     chat = ChatClient(configuration)
@@ -345,8 +351,11 @@ async def _run(args: argparse.Namespace) -> None:
     owners = {f"eval-{strategy}" for strategy in strategies}
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S_%fZ")
-    retrieval_path = RESULTS_DIR / f"retrieval_{timestamp}.json"
-    answers_path = RESULTS_DIR / f"answers_{timestamp}.json"
+    # Tag runs with a non-default provider so they never replace the Ollama baseline files.
+    tag = "" if settings.embed_provider == "ollama" else f"_{settings.embed_provider}"
+    retrieval_path = RESULTS_DIR / f"retrieval{tag}_{timestamp}.json"
+    answers_path = RESULTS_DIR / f"answers{tag}_{timestamp}.json"
+    embedding = {"provider": settings.embed_provider, "model": _embedding_model(settings)}
     embedder = EmbeddingClient(settings)
     try:
         async with _exclusive_run():
@@ -355,7 +364,7 @@ async def _run(args: argparse.Namespace) -> None:
             try:
                 index = {strategy: await _index_corpus(strategy, files, embedder, settings) for strategy in strategies}
                 questions = [item["question"] for item in answerable]
-                vectors = _QuestionEmbeddings(dict(zip(questions, await embedder.embed(questions), strict=True)))
+                vectors = _QuestionEmbeddings(dict(zip(questions, await embedder.embed(questions, "query"), strict=True)))
                 retrieval = {
                     name: await _measure_retrieval(name, answerable, vectors, settings)
                     for name in configurations
@@ -364,11 +373,12 @@ async def _run(args: argparse.Namespace) -> None:
                     retrieval[name]["overall"]["mrr"], retrieval[name]["overall"]["recall@4"],
                 ))
                 write_json(retrieval_path, {
-                    "timestamp": timestamp, "index": index, "winner": winner,
+                    "timestamp": timestamp, "embedding": embedding, "index": index, "winner": winner,
                     "mrr_depth": 8, "configurations": retrieval,
                 })
                 summary = {
-                    "timestamp": timestamp, "winner": winner, "retrieval_file": retrieval_path.name,
+                    "timestamp": timestamp, "embedding": embedding,
+                    "winner": winner, "retrieval_file": retrieval_path.name,
                     "answers_file": None, "answers": None,
                     "retrieval": {
                         name: {key: report[key] for key in ("overall", "languages")}
@@ -391,7 +401,7 @@ async def _run(args: argparse.Namespace) -> None:
                         "summary": answer_summary, "items": rows,
                     })
                     summary.update(answers_file=answers_path.name, answers=answer_summary)
-                write_json(RESULTS_DIR / "latest_summary.json", summary)
+                write_json(RESULTS_DIR / f"latest_summary{tag}.json", summary)
                 _show_summary(summary)
             finally:
                 await _clear_documents(owners)

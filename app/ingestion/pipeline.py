@@ -72,7 +72,7 @@ async def ingest_document(
     with _timed_step("chunk_document"):
         chunks = chunk_document(extracted, settings)
     with _timed_step("embed"):
-        embeddings = await embedder.embed([chunk.embed_text for chunk in chunks])
+        embeddings = await embedder.embed([chunk.embed_text for chunk in chunks], "passage")
     with _timed_step("create_document_with_chunks"):
         return await create_document_with_chunks(
             session,

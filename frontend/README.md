@@ -7,13 +7,13 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. The frontend expects the FastAPI service at `http://127.0.0.1:8000`. To use another API origin, copy `.env.example` to `.env.local` and set `VITE_API_URL`. The API must allow the frontend origin through CORS. Configure JWT and the database on the API server.
+Open `http://localhost:5173`. In development, `.env.development` points the frontend at the FastAPI service on `http://127.0.0.1:8000`. To use another API origin, create `.env.development.local` with your own `VITE_API_URL`. The API must allow the frontend origin through CORS. Configure JWT and the database on the API server.
 
 Sign up or sign in, upload a document, then ask a question. Citation buttons open the matching passages. Each response also has an expandable list of all retrieved passages.
 
 ```sh
 npm run lint
-npm run build
+VITE_API_URL=https://your-api.example.com npm run build
 ```
 
-The production build is written to `dist/`. A static host should serve `index.html` for client-side routes such as `/documents` and `/insights`.
+A production build requires `VITE_API_URL` and fails with a clear message without it. The build is written to `dist/`. A static host should serve `index.html` for client-side routes such as `/documents` and `/insights`; `vercel.json` does this on Vercel.

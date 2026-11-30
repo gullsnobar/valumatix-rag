@@ -1,0 +1,17 @@
+# Keep the backend deployment to app/, corpus/ (used by POST /documents/samples), index.py,
+# and the dependency files. frontend/ is not listed: the frontend Vercel project builds from it.
+notebooks/
+tests/
+evals/results/
+docs/
+private_corpus/
+scratch/
+plans/
+.venv/
+*.ipynb
+
+# Never upload local secrets or caches from a CLI deployment.
+.env
+.env.*
+__pycache__/
+.pytest_cache/
