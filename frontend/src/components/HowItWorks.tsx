@@ -37,7 +37,7 @@ export function HowItWorks({ chooseQuestion }: { chooseQuestion: (question: stri
     </section>
     <section>
       <h3>For developers</h3>
-      <p>React and FastAPI run the app, with LangGraph, PostgreSQL and pgvector, Ollama, and Groq for answers.</p>
+      <p>React and FastAPI run the app, with LangGraph, PostgreSQL and pgvector, Ollama or Jina embeddings, and Groq for answers.</p>
       <a href={API_DOCS_URL} target="_blank" rel="noopener noreferrer" className="guide-link text-link">
         API documentation <ExternalLink aria-hidden="true" />
       </a>

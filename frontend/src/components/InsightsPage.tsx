@@ -13,7 +13,8 @@ const latency = (value: number) => count.format(Math.round(value)) + ' ms'
 
 function providerName(provider: string | null): string {
   if (!provider) return 'No provider'
-  return provider === 'groq' ? 'Groq' : provider === 'ollama' ? 'Ollama' : provider
+  const names: Record<string, string> = { groq: 'Groq', 'groq-fallback': 'Groq fallback', ollama: 'Ollama' }
+  return names[provider] ?? provider
 }
 
 function providerClass(provider: string | null): string {
@@ -63,7 +64,7 @@ function LatencyChart({ rows }: { rows: RecentMetricOut[] }) {
         <span>{ordered.length > 1 && clock.format(new Date(ordered[ordered.length - 1].created_at))}</span>
       </div>
       <figcaption className="chart-legend secondary-text muted">
-        {['groq', 'ollama', null].filter((provider) => ordered.some((row) => row.provider === provider)).map((provider) =>
+        {['groq', 'groq-fallback', 'ollama', null].filter((provider) => ordered.some((row) => row.provider === provider)).map((provider) =>
           <span key={provider ?? 'none'}><i className={'legend-dot ' + providerClass(provider)} />{providerName(provider)}</span>)}
         <span><span className="chart-refused" aria-hidden="true">×</span> Refused</span>
       </figcaption>

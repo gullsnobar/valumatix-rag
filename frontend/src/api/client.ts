@@ -4,10 +4,9 @@ import type {
   HealthOut, MetricsOut, RecentMetricOut, SampleDocumentsOut, UserOut,
 } from './types.ts'
 
+// Development reads .env.development; production builds require VITE_API_URL (see vite.config.ts).
 const configuredUrl: unknown = import.meta.env?.VITE_API_URL
-export const API_URL = (
-  (typeof configuredUrl === 'string' && configuredUrl.trim()) || 'http://127.0.0.1:8000'
-).replace(/\/+$/, '')
+export const API_URL = (typeof configuredUrl === 'string' ? configuredUrl.trim() : '').replace(/\/+$/, '')
 export const API_DOCS_URL = API_URL + '/docs'
 
 export class ApiError extends Error {

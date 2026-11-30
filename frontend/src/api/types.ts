@@ -115,7 +115,8 @@ type ServiceStatus = 'ok' | 'unavailable'
 export interface HealthOut {
   status: ServiceStatus
   database: ServiceStatus
-  embedding_service: ServiceStatus
+  embedding_provider: 'ollama' | 'jina'
+  embedding_service: ServiceStatus | 'configured' | 'missing_key'
 }
 
 export type AskStreamEvent =
