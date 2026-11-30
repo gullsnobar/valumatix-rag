@@ -1,6 +1,20 @@
 # PolicyDesk RAG
 
+Question answering over company policy documents, where every answer cites the passage it came from.
+
 [![CI](https://github.com/gullsnobar/valumatix-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/gullsnobar/valumatix-rag/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)
+![React](https://img.shields.io/badge/react-19-blue.svg)
+
+Live demo: see [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Highlights
+
+- **Retrieval:** Recall@4 of 0.9091 and MRR of 0.9005 on 33 answerable golden questions (fixed chunks with hybrid search, `bge-m3`). [Configuration comparison](EVAL.md#configuration-comparison)
+- **Correctness:** 87.9% (29/33) after the citation and prompt iteration, up from a 54.5% (18/33) baseline. [Before and after](EVAL.md#iteration-before-and-after)
+- **No hallucinations:** 0 on the 7 unanswerable questions, and 100% faithfulness (32/32) for the answers given. [Results](EVAL.md#results)
+- **Refusals:** 100% refusal accuracy (7/7). Questions the documents cannot support get a stated reason instead of a guess.
 
 ## Overview
 
@@ -28,7 +42,7 @@ Open a citation to read the original passage, or see a refusal when the availabl
 | Storage and retrieval | PostgreSQL 16, pgvector, SQLAlchemy async, asyncpg, PostgreSQL full-text search |
 | Extraction | PyMuPDF, pymupdf4llm, python-docx, python-pptx, Python text decoding |
 | Auth and limits | PyJWT, bcrypt, SlowAPI |
-| Web client | React, Vite, TypeScript, Tailwind CSS, TanStack Query, Motion, IBM Plex |
+| Web client | React, Vite, TypeScript, Tailwind CSS, TanStack Query, Motion, Inter |
 | Verification | pytest, Jupyter, repository evaluation runner and Groq `qwen/qwen3.8-27b` judge |
 
 ## Architecture
@@ -120,7 +134,6 @@ Backend settings load from the repository-root `.env` or the process environment
 | `FALLBACK_PROVIDER` | `ollama` | Generation fallback after Groq fails: `ollama`, `groq` (secondary Groq model), or `none` |
 | `FALLBACK_LLM_MODEL` | `qwen2.5:3b` | Ollama fallback chat model |
 | `GROQ_FALLBACK_MODEL` | `qwen/qwen3.8-27b` | Secondary Groq model for `FALLBACK_PROVIDER=groq`, reported as `groq-fallback` |
-| `LLM_PROVIDER` | `groq` | Compatibility setting. Provider order is defined by `ChatClient` |
 | `GROQ_BASE_URL` | `https://api.groq.com/openai/v1` | Groq OpenAI-compatible API base |
 | `GROQ_API_KEY` | Required, **Secret** | Groq credential for generation, Prompt Guard, and judging |
 | `LLM_MODEL` | `openai/gpt-oss-20b` | Primary generation model |
@@ -204,10 +217,12 @@ Errors generally use `{"error":{"code":"…","message":"…","request_id":"…"}
 From the activated Python environment with PostgreSQL running, run:
 
 ```powershell
+ruff check app evals tests index.py
+ruff format --check app evals tests index.py
 python -m pytest -q
 ```
 
-The current suite passed **152 cases**, including 111 unit cases and 41 API cases. GitHub Actions runs it, plus the frontend lint and build, on every push. It covers extraction, chunking, retrieval, guardrails, evaluation metrics, uploads and sample loading, cascading deletes, JWT and ownership, SSE, rate limits, fallback providers, Jina embeddings, Neon URL handling, CORS, and telemetry. API tests use real PostgreSQL with fake embedding and generation clients, so they avoid live model calls.
+The current suite passed **153 cases**, including 112 unit cases and 41 API cases. GitHub Actions runs ruff, the suite, and the frontend lint and build on every push. It covers extraction, chunking, retrieval, guardrails, evaluation metrics, uploads and sample loading, cascading deletes, JWT and ownership, SSE, rate limits, fallback providers, Jina embeddings, Neon URL handling, CORS, and telemetry. API tests use real PostgreSQL with fake embedding and generation clients, so they avoid live model calls.
 
 Run `npm run lint` and `npm run build` from `frontend/` for the web client.
 
@@ -227,31 +242,26 @@ Use `--no-cache` for a fresh answer and judge run. Retrieval-only mode skips gen
 
 ## Screenshots
 
-The Swagger and web app walkthrough uses the files below from [docs/screenshots/](docs/screenshots/). Mask bearer tokens and authorization headers in captures for the public repository.
-
-<details>
-<summary>Swagger API</summary>
-
-![Swagger endpoint overview](docs/screenshots/01_swagger_overview.png)
-![Swagger Authorize dialog with the token masked](docs/screenshots/02_swagger_authorize.png)
-![Successful document upload with HTTP 201](docs/screenshots/03_upload_201.png)
-![Duplicate document upload with HTTP 409](docs/screenshots/04_duplicate_409.png)
-![Unsupported file upload with HTTP 415](docs/screenshots/05_unsupported_415.png)
-![Scanned PDF rejection with HTTP 400](docs/screenshots/06_scanned_400.png)
-![Cited answer to the Karachi hotel limit question](docs/screenshots/07_ask_200.png)
-![Refusal for the capital of France question](docs/screenshots/08_ask_refused.png)
-
-</details>
+The web app walkthrough uses the files below from [docs/screenshots/](docs/screenshots/). Mask bearer tokens and authorization headers in any captures added for the public repository.
 
 <details>
 <summary>PolicyDesk RAG web app</summary>
 
-![PolicyDesk RAG sign-in page](docs/screenshots/10_login.png)
+![PolicyDesk RAG sign-in page with an example cited answer](docs/screenshots/10_login.png)
 ![Answer with the cited source drawer open](docs/screenshots/11_answer_with_sources.png)
-![Question refused for lack of supporting evidence](docs/screenshots/12_refusal.png)
-![Documents page showing the hidden-text warning](docs/screenshots/13_documents.png)
+![Documents page with the sample files](docs/screenshots/13_documents.png)
 ![Insights dashboard with request metrics](docs/screenshots/14_insights.png)
 ![How it works guide](docs/screenshots/15_guide.png)
+
+</details>
+
+<details>
+<summary>Dark mode and mobile</summary>
+
+![Documents page in dark mode](docs/screenshots/16_documents_dark.png)
+![Insights dashboard in dark mode](docs/screenshots/17_insights_dark.png)
+![Ask page on a phone, with example questions](docs/screenshots/18_ask_mobile.png)
+![Documents page on a phone, with the actions above the table](docs/screenshots/19_documents_mobile.png)
 
 </details>
 

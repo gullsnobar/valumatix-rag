@@ -375,7 +375,7 @@ Bcrypt intentionally adds computation and runs off the event loop. JWTs let docu
 
 ### Choice
 
-PolicyDesk RAG uses React, Vite, strict TypeScript, Tailwind, TanStack Query, and Motion for login, signup, Ask, Documents, and Insights. The interface uses a forest-green rail and sand surfaces with light, dark, and system theme choices. IBM Plex Sans is used for headings, controls, and answers. IBM Plex Mono aligns numbers, scores, IDs, and latencies. [Frontend source](frontend/src/) · [Theme styles](frontend/src/styles.css)
+PolicyDesk RAG uses React, Vite, strict TypeScript, Tailwind, TanStack Query, and Motion for login, signup, Ask, Documents, and Insights. The interface uses a forest-green rail on neutral surfaces with light, dark, and system theme choices. Green marks primary actions, the active page, and focus; sand marks citations and highlighted passages. Inter is used for all text, with tabular figures for numbers, scores, and latencies. Shared components in `frontend/src/components/ui/` keep buttons, inputs, badges, tooltips, cards, empty states, skeletons, and toasts consistent. [Frontend source](frontend/src/) · [Theme styles](frontend/src/styles.css)
 
 ### Why
 
