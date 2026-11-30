@@ -19,11 +19,18 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+)
+from sqlalchemy import (
     text as sql_text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.pool import NullPool
 
@@ -41,7 +48,8 @@ def build_engine(settings: Settings) -> AsyncEngine:
     database = settings.database
     # A pool would outlive the request on a frozen serverless instance and hold stale sockets.
     pooling = (
-        {"poolclass": NullPool} if settings.serverless
+        {"poolclass": NullPool}
+        if settings.serverless
         else {"pool_pre_ping": True, "pool_timeout": settings.database_timeout_seconds}
     )
     return create_async_engine(
@@ -68,25 +76,19 @@ class User(Base):
     """Store a user's normalized email and bcrypt credential."""
 
     __tablename__ = "users"
-    __table_args__ = (
-        CheckConstraint("email = lower(email)", name="ck_users_email_lowercase"),
-    )
+    __table_args__ = (CheckConstraint("email = lower(email)", name="ck_users_email_lowercase"),)
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     email: Mapped[str] = mapped_column(String(254), unique=True)
     password_hash: Mapped[str] = mapped_column(String(60))
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Document(Base):
     """Store file metadata and ownership for an ingested document."""
 
     __tablename__ = "documents"
-    __table_args__ = (
-        UniqueConstraint("owner_id", "sha256", name=DOCUMENT_HASH_CONSTRAINT),
-    )
+    __table_args__ = (UniqueConstraint("owner_id", "sha256", name=DOCUMENT_HASH_CONSTRAINT),)
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     owner_id: Mapped[str] = mapped_column(
@@ -99,9 +101,7 @@ class Document(Base):
     size_bytes: Mapped[int]
     num_chunks: Mapped[int]
     warnings: Mapped[list[str]] = mapped_column(JSONB)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     chunks: Mapped[list[DocumentChunk]] = relationship(
         back_populates="document", cascade="all, delete-orphan", passive_deletes=True
     )
@@ -158,9 +158,7 @@ class AskLog(Base):
     completion_tokens: Mapped[int]
     retrieved_count: Mapped[int]
     timings_ms: Mapped[dict[str, float]] = mapped_column(JSONB)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 @contextmanager

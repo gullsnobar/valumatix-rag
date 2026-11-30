@@ -89,13 +89,17 @@ async def ingest_document(
 
 
 async def ingest_sample_documents(
-    owner_id: str, session: AsyncSession, embedder: EmbeddingClient, settings: Settings,
+    owner_id: str,
+    session: AsyncSession,
+    embedder: EmbeddingClient,
+    settings: Settings,
 ) -> SampleDocumentsOut:
     """Add the bundled corpus in order, reporting per-file failures."""
 
     try:
         paths = sorted(
-            path for path in _SAMPLE_CORPUS.iterdir()
+            path
+            for path in _SAMPLE_CORPUS.iterdir()
             if path.is_file() and not path.name.startswith(".")
         )
     except OSError:
@@ -113,10 +117,13 @@ async def ingest_sample_documents(
                 RejectedSampleOut(filename=path.name, code=exc.error_code, message=str(exc))
             )
         except OSError:
-            result.rejected.append(RejectedSampleOut(
-                filename=path.name, code=ExternalServiceError.error_code,
-                message="The sample file could not be read.",
-            ))
+            result.rejected.append(
+                RejectedSampleOut(
+                    filename=path.name,
+                    code=ExternalServiceError.error_code,
+                    message="The sample file could not be read.",
+                )
+            )
         else:
             result.added += 1
     return result

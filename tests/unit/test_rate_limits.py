@@ -8,13 +8,15 @@ from app.main import client_address
 
 
 def _request(headers: dict[str, str]) -> Request:
-    return Request({
-        "type": "http",
-        "method": "GET",
-        "path": "/",
-        "headers": [(name.lower().encode(), value.encode()) for name, value in headers.items()],
-        "client": ("10.0.0.7", 443),
-    })
+    return Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": "/",
+            "headers": [(name.lower().encode(), value.encode()) for name, value in headers.items()],
+            "client": ("10.0.0.7", 443),
+        }
+    )
 
 
 def test_forwarded_address_is_used_when_trusted(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -44,7 +46,9 @@ def test_trust_defaults_to_running_on_vercel(
         monkeypatch.setenv("VERCEL", vercel)
     monkeypatch.delenv("TRUST_FORWARDED_FOR", raising=False)
     settings = Settings(
-        _env_file=None, database_url="postgresql+asyncpg://localhost/test",
-        groq_api_key="test", jwt_secret="test",
+        _env_file=None,
+        database_url="postgresql+asyncpg://localhost/test",
+        groq_api_key="test",
+        jwt_secret="test",
     )
     assert settings.trust_forwarded_for is expected

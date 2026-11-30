@@ -28,7 +28,9 @@ ServiceStatus = Literal["ok", "unavailable"]
 EmbeddingStatus = Literal["ok", "unavailable", "configured", "missing_key"]
 _EMAIL_ATOM = r"[a-z0-9!#$%&'*+/=?^_\x60{|}~-]+"
 _DOMAIN_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
-_EMAIL_ADDRESS = re.compile(rf"{_EMAIL_ATOM}(?:\.{_EMAIL_ATOM})*@(?:{_DOMAIN_LABEL}\.)+{_DOMAIN_LABEL}")
+_EMAIL_ADDRESS = re.compile(
+    rf"{_EMAIL_ATOM}(?:\.{_EMAIL_ATOM})*@(?:{_DOMAIN_LABEL}\.)+{_DOMAIN_LABEL}"
+)
 
 
 class SignupRequest(BaseModel):
@@ -155,16 +157,22 @@ class HealthOut(BaseModel):
         json_schema_extra={
             "examples": [
                 {
-                    "status": "ok", "database": "ok",
-                    "embedding_provider": "ollama", "embedding_service": "ok",
+                    "status": "ok",
+                    "database": "ok",
+                    "embedding_provider": "ollama",
+                    "embedding_service": "ok",
                 },
                 {
-                    "status": "ok", "database": "ok",
-                    "embedding_provider": "jina", "embedding_service": "configured",
+                    "status": "ok",
+                    "database": "ok",
+                    "embedding_provider": "jina",
+                    "embedding_service": "configured",
                 },
                 {
-                    "status": "unavailable", "database": "ok",
-                    "embedding_provider": "ollama", "embedding_service": "unavailable",
+                    "status": "unavailable",
+                    "database": "ok",
+                    "embedding_provider": "ollama",
+                    "embedding_service": "unavailable",
                 },
             ]
         }
@@ -258,9 +266,12 @@ class AskResponse(BaseModel):
                     "citations": [{"id": "C1", **_LEAVE_SOURCE}],
                     "chunks": [
                         {
-                            "citation_id": "C1", **_LEAVE_SOURCE,
+                            "citation_id": "C1",
+                            **_LEAVE_SOURCE,
                             "text": "Annual leave: 21 working days.",
-                            "similarity": 0.7591, "keyword_rank": 1, "rrf_score": 0.0328,
+                            "similarity": 0.7591,
+                            "keyword_rank": 1,
+                            "rrf_score": 0.0328,
                             "cited": True,
                         }
                     ],

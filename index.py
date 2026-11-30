@@ -5,3 +5,6 @@ Local development still runs ``uvicorn app.main:app``.
 """
 
 from app.main import app
+
+# Re-export explicitly so linters do not remove the import as unused.
+__all__ = ["app"]

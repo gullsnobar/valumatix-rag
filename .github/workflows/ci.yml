@@ -3,7 +3,6 @@ name: CI
 on:
   push:
   pull_request:
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,7 +13,7 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend tests
+    name: backend
     # Pushes already test same-repository pull requests, so pull_request events run for forks only.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
@@ -28,31 +27,41 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U rag"
+          --health-cmd "pg_isready -U rag -d rag"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      # Throwaway CI values. The tests replace every model call with a fake client.
+      # Throwaway CI values. The tests use fake LLM and embedding clients, so no network key is used.
       DATABASE_URL: postgresql+asyncpg://rag:rag@localhost:5432/rag
-      GROQ_API_KEY: ci-placeholder-not-used
-      JWT_SECRET: ci-only-jwt-signing-key-of-at-least-32-bytes
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: rag
+      POSTGRES_DB: rag
+      JWT_SECRET: ci-only-6f1d9c2a7b4e8f03d5a1c9e7b2f4d6a8
+      GROQ_API_KEY: test-key-not-used
+      JINA_API_KEY: test-key-not-used
+      EMBED_PROVIDER: ollama
+      OLLAMA_BASE_URL: http://127.0.0.1:9
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
-          python-version-file: .python-version
+          python-version: "3.12"
           cache: pip
           cache-dependency-path: |
             requirements.txt
             requirements-dev.txt
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt
-      - name: Run tests
+      - name: Lint
+        run: ruff check app evals tests index.py
+      - name: Check formatting
+        run: ruff format --check app evals tests index.py
+      - name: Test
         run: python -m pytest -q
 
   frontend:
-    name: Frontend lint and build
+    name: frontend
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     defaults:
@@ -62,7 +71,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 20
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
@@ -70,4 +79,4 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          VITE_API_URL: https://api.example.invalid
+          VITE_API_URL: https://example.invalid

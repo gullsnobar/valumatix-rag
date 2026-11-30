@@ -6,7 +6,11 @@ import pytest
 
 from app.config import get_settings
 from app.guardrails import (
-    SYSTEM_PROMPT_CANARY, check_answer, check_question, extract_citations, validate_citations,
+    SYSTEM_PROMPT_CANARY,
+    check_answer,
+    check_question,
+    extract_citations,
+    validate_citations,
 )
 from app.retrieval import RetrievedChunk
 
@@ -72,8 +76,15 @@ def test_validate_citations() -> None:
 
     chunks = [
         RetrievedChunk(
-            UUID(int=index), UUID(int=100), "policy.pdf", 1, None, index, "Leave",
-            0.8, citation_id=f"C{index}",
+            UUID(int=index),
+            UUID(int=100),
+            "policy.pdf",
+            1,
+            None,
+            index,
+            "Leave",
+            0.8,
+            citation_id=f"C{index}",
         )
         for index in range(1, 4)
     ]
@@ -104,8 +115,15 @@ def test_normalize_citation_formats(rendered: str, canonical: str, ids: list[str
 
     chunks = [
         RetrievedChunk(
-            UUID(int=index), UUID(int=100), "policy.pdf", 1, None, index, "Leave",
-            0.8, citation_id=f"C{index}",
+            UUID(int=index),
+            UUID(int=100),
+            "policy.pdf",
+            1,
+            None,
+            index,
+            "Leave",
+            0.8,
+            citation_id=f"C{index}",
         )
         for index in (1, 2)
     ]
@@ -121,6 +139,8 @@ def test_normalize_citations_removes_unknown_ids_and_preserves_prose() -> None:
     )
     answer = "C1 is a heading. [C10x] (vitamin C1) [C9; C1]\nSources: C9, C1"
     assert validate_citations(answer, [chunk]) == (
-        "C1 is a heading. [C10x] (vitamin C1) [C1]\n[C1]", ["C1"], ["C9"]
+        "C1 is a heading. [C10x] (vitamin C1) [C1]\n[C1]",
+        ["C1"],
+        ["C9"],
     )
     assert extract_citations("Sources: C1, C2\nThis is a middle label.") == []

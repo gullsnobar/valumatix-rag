@@ -3,7 +3,7 @@
 import logging
 import traceback
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, AsyncExitStack
+from contextlib import AsyncExitStack, asynccontextmanager
 from http import HTTPStatus
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -27,10 +27,28 @@ from app.health import check_health
 from app.ingestion.pipeline import ingest_document, ingest_sample_documents
 from app.llm_client import ChatClient, EmbeddingClient, get_chat_client, get_embedding_client
 from app.logging_config import RequestIdMiddleware, configure_logging
-from app.repository import compute_metrics, delete_document, get_document, list_documents, list_recent_metrics
+from app.repository import (
+    compute_metrics,
+    delete_document,
+    get_document,
+    list_documents,
+    list_recent_metrics,
+)
 from app.schemas import (
-    AskRequest, AskResponse, AuthResponse, DocumentListOut, DocumentOut, ErrorBody, ErrorResponse,
-    HealthOut, LimitsOut, LoginRequest, MetricsOut, RecentMetricOut, SampleDocumentsOut, SignupRequest,
+    AskRequest,
+    AskResponse,
+    AuthResponse,
+    DocumentListOut,
+    DocumentOut,
+    ErrorBody,
+    ErrorResponse,
+    HealthOut,
+    LimitsOut,
+    LoginRequest,
+    MetricsOut,
+    RecentMetricOut,
+    SampleDocumentsOut,
+    SignupRequest,
     UserOut,
 )
 
@@ -110,7 +128,9 @@ async def validation_error(request: Request, exc: RequestValidationError) -> JSO
 async def rate_limited(request: Request, exc: RateLimitExceeded) -> JSONResponse:
     """Return the standard error envelope when the request limit is exceeded."""
 
-    return _error_response(request, 429, "rate_limited", "Too many requests. Please try again later.")
+    return _error_response(
+        request, 429, "rate_limited", "Too many requests. Please try again later."
+    )
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -180,8 +200,12 @@ _ASK_RESPONSES = {
 
 
 def get_ask_service(
-    request: Request, session: Session, embedder: Embedder, chat: Chat,
-    settings: ServiceSettings, owner_id: Owner,
+    request: Request,
+    session: Session,
+    embedder: Embedder,
+    chat: Chat,
+    settings: ServiceSettings,
+    owner_id: Owner,
 ) -> AskService:
     """Assemble request-scoped dependencies for both ask routes."""
 
@@ -268,7 +292,9 @@ async def upload_document(
     """Read a bounded multipart upload and pass it to the ingestion pipeline."""
 
     data = await file.read(settings.max_upload_bytes + 1)
-    document = await ingest_document(data, file.filename or "", owner_id, session, embedder, settings)
+    document = await ingest_document(
+        data, file.filename or "", owner_id, session, embedder, settings
+    )
     return DocumentOut.model_validate(document)
 
 
@@ -285,7 +311,10 @@ async def upload_document(
 )
 @limiter.limit(lambda: get_settings().rate_limit_samples)
 async def add_samples(
-    request: Request, owner_id: Owner, session: Session, embedder: Embedder,
+    request: Request,
+    owner_id: Owner,
+    session: Session,
+    embedder: Embedder,
     settings: ServiceSettings,
 ) -> SampleDocumentsOut:
     """Load the sample corpus for the authenticated owner."""
@@ -353,7 +382,10 @@ async def remove_document(document_id: UUID, owner_id: Owner, session: Session) 
     },
 )
 async def health(
-    response: Response, session: Session, embedder: Embedder, settings: ServiceSettings,
+    response: Response,
+    session: Session,
+    embedder: Embedder,
+    settings: ServiceSettings,
 ) -> HealthOut:
     """Report current dependency health and signal service unavailability."""
 
@@ -435,7 +467,9 @@ async def metrics(session: Session, owner_id: Owner) -> MetricsOut:
     responses=_DOCUMENT_RESPONSES,
 )
 async def recent_metrics(
-    session: Session, owner_id: Owner, limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    session: Session,
+    owner_id: Owner,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[RecentMetricOut]:
     """Return a limited list of telemetry records for the authenticated owner."""
 

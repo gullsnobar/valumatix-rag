@@ -82,7 +82,6 @@ class Settings(BaseSettings):
     fallback_llm_model: str = "qwen2.5:3b"
     groq_fallback_model: str = "qwen/qwen3.8-27b"
 
-    llm_provider: str = "groq"
     groq_base_url: str = "https://api.groq.com/openai/v1"
     groq_api_key: SecretStr
     llm_model: str = "openai/gpt-oss-20b"

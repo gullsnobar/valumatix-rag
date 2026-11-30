@@ -46,10 +46,14 @@ async def test_preflight_uses_configured_origins(origin: str) -> None:
 
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
-        response = await client.options("/ask", headers={
-            "Origin": origin, "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "authorization,content-type",
-        })
+        response = await client.options(
+            "/ask",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "authorization,content-type",
+            },
+        )
     allowed = origin in get_settings().cors_origin_list
     assert (response.headers.get("access-control-allow-origin") == origin) is allowed
     assert response.status_code == (200 if allowed else 400)

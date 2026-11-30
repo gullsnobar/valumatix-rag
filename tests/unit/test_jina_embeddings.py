@@ -33,8 +33,10 @@ def _vector(seed: int) -> list[float]:
 def _embedding_response(request: httpx.Request) -> httpx.Response:
     texts = json.loads(request.content)["input"]
     # Return items out of order to confirm the client restores input order by index.
-    data = [{"object": "embedding", "index": index, "embedding": _vector(int(text))}
-            for index, text in enumerate(texts)]
+    data = [
+        {"object": "embedding", "index": index, "embedding": _vector(int(text))}
+        for index, text in enumerate(texts)
+    ]
     return httpx.Response(200, json={"model": "jina-embeddings-v3", "data": data[::-1]})
 
 
@@ -62,7 +64,9 @@ async def test_jina_request_uses_task_for_kind(kind: EmbeddingKind, task: str) -
     assert str(request.url) == "https://jina.test/v1/embeddings"
     assert request.headers["authorization"] == "Bearer jina-test-key"
     assert json.loads(request.content) == {
-        "model": "jina-embeddings-v3", "task": task, "dimensions": _DIMENSIONS,
+        "model": "jina-embeddings-v3",
+        "task": task,
+        "dimensions": _DIMENSIONS,
         "input": ["1", "2", "3"],
     }
 
@@ -99,7 +103,8 @@ async def test_jina_rejects_invalid_vectors(data: list[dict[str, object]]) -> No
     """Reject vectors that do not match the stored dimension or the request."""
 
     client = EmbeddingClient(
-        _settings(), transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"data": data}))
+        _settings(),
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"data": data})),
     )
     try:
         with pytest.raises(ExternalServiceError, match="Embedding service unavailable"):
@@ -151,7 +156,9 @@ class _Session:
     ("key", "service", "status"),
     [("jina-test-key", "configured", "ok"), (None, "missing_key", "unavailable")],
 )
-async def test_jina_health_does_not_call_the_api(key: str | None, service: str, status: str) -> None:
+async def test_jina_health_does_not_call_the_api(
+    key: str | None, service: str, status: str
+) -> None:
     """Report the key state for Jina, failing readiness only when the key is missing."""
 
     def respond(request: httpx.Request) -> httpx.Response:
@@ -164,5 +171,8 @@ async def test_jina_health_does_not_call_the_api(key: str | None, service: str, 
     finally:
         await client.aclose()
     assert report.model_dump() == {
-        "status": status, "database": "ok", "embedding_provider": "jina", "embedding_service": service,
+        "status": status,
+        "database": "ok",
+        "embedding_provider": "jina",
+        "embedding_service": service,
     }

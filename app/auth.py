@@ -82,7 +82,9 @@ def decode_token(token: str) -> AccessClaims:
     settings = get_settings()
     try:
         claims = jwt.decode(
-            token, _signing_key(settings), algorithms=[settings.jwt_algorithm],
+            token,
+            _signing_key(settings),
+            algorithms=[settings.jwt_algorithm],
             options={"require": ["sub", "iat", "exp"]},
         )
         if type(claims["iat"]) is not int or type(claims["exp"]) is not int:
@@ -108,7 +110,9 @@ async def register_user(session: AsyncSession, request: SignupRequest) -> AuthRe
     _signing_key(get_settings())
     password_hash = await asyncio.to_thread(hash_password, request.password.get_secret_value())
     user = await create_user(session, request.email, password_hash)
-    return AuthResponse(access_token=create_access_token(user.id), user=UserOut.model_validate(user))
+    return AuthResponse(
+        access_token=create_access_token(user.id), user=UserOut.model_validate(user)
+    )
 
 
 async def login_user(session: AsyncSession, request: LoginRequest) -> AuthResponse:
@@ -122,12 +126,15 @@ async def login_user(session: AsyncSession, request: LoginRequest) -> AuthRespon
         else None
     )
     valid = await asyncio.to_thread(
-        verify_password, request.password.get_secret_value(),
+        verify_password,
+        request.password.get_secret_value(),
         user.password_hash if user is not None else _DUMMY_PASSWORD_HASH,
     )
     if user is None or not valid:
         raise InvalidCredentialsError()
-    return AuthResponse(access_token=create_access_token(user.id), user=UserOut.model_validate(user))
+    return AuthResponse(
+        access_token=create_access_token(user.id), user=UserOut.model_validate(user)
+    )
 
 
 async def current_user(session: AsyncSession, owner_id: str) -> UserOut:

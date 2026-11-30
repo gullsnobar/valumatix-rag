@@ -35,7 +35,9 @@ async def _rejudge_baseline() -> None:
             if requests:
                 await asyncio.sleep(_JUDGE_PAUSE_SECONDS)
             row["correctness"] = await judge.correctness(
-                item["question"], item["reference_answer"], row["answer"],
+                item["question"],
+                item["reference_answer"],
+                row["answer"],
                 key_facts=item["key_facts"],
             )
             requests += 1
@@ -43,7 +45,8 @@ async def _rejudge_baseline() -> None:
 
     for group in ("overall", "en", "ur"):
         ratings = [
-            row["correctness"] for row in baseline["items"]
+            row["correctness"]
+            for row in baseline["items"]
             if "correctness" in row and (group == "overall" or row["language"] == group)
         ]
         baseline["summary"][group]["correctness"] = summarize_judgements(ratings)

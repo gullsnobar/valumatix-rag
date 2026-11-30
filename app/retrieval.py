@@ -69,8 +69,10 @@ async def dense_search(
 
     distance = DocumentChunk.embedding.cosine_distance(query_vector)
     statement = (
-        _owned_chunks(owner_id).add_columns(distance.label("distance"))
-        .order_by(distance).limit(limit)
+        _owned_chunks(owner_id)
+        .add_columns(distance.label("distance"))
+        .order_by(distance)
+        .limit(limit)
     )
     return await _search(session, statement)
 
@@ -89,12 +91,15 @@ async def keyword_search(
     rank = func.ts_rank_cd(DocumentChunk.search_tsv, query)
     distance = (
         DocumentChunk.embedding.cosine_distance(query_vector)
-        if query_vector is not None else literal_column("NULL")
+        if query_vector is not None
+        else literal_column("NULL")
     )
     statement = (
-        _owned_chunks(owner_id).add_columns(distance.label("distance"))
+        _owned_chunks(owner_id)
+        .add_columns(distance.label("distance"))
         .where(DocumentChunk.search_tsv.bool_op("@@")(query))
-        .order_by(rank.desc(), DocumentChunk.id).limit(limit)
+        .order_by(rank.desc(), DocumentChunk.id)
+        .limit(limit)
     )
     return [
         replace(chunk, keyword_rank=index)
@@ -141,8 +146,7 @@ async def retrieve(
                 ranked = reciprocal_rank_fusion(ranked, keyword, settings.rrf_k)
     limit = settings.top_k if top_k is None else top_k
     return [
-        replace(chunk, citation_id=f"C{index}")
-        for index, chunk in enumerate(ranked[:limit], 1)
+        replace(chunk, citation_id=f"C{index}") for index, chunk in enumerate(ranked[:limit], 1)
     ]
 
 

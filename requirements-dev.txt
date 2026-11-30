@@ -4,6 +4,7 @@ ipykernel==7.4.0
 jupyter==1.1.1
 pytest==9.2.0
 pytest-asyncio==1.5.0
+ruff==0.17.6
 uvicorn[standard]==0.54.0
 
 # Pinned dependencies of the development tools above.

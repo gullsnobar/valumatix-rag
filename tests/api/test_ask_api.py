@@ -1,7 +1,7 @@
 """Exercise the ask API against local PostgreSQL with fake model providers."""
 
 import json
-from collections.abc import AsyncGenerator, AsyncIterator
+from collections.abc import AsyncIterator
 from pathlib import Path
 
 import httpx
@@ -9,51 +9,13 @@ import pytest
 from pydantic import SecretStr
 
 from app.config import get_settings
-from app.errors import ExternalServiceError
 from app.guardrails import SYSTEM_PROMPT_CANARY
-from app.llm_client import ChatClient, ChatResult, ChatStream, Message, get_chat_client
+from app.llm_client import ChatClient, ChatResult, get_chat_client
 from app.main import app
 from app.schemas import AskResponse
-from tests.api.test_documents_api import document_api
+from tests.api.support import FakeChatClient
 
 _QUESTION = "How many annual leave days do employees get?"
-
-
-class FakeChatClient:
-    """Return a configurable completion with deterministic timing and usage fields."""
-
-    def __init__(self) -> None:
-        """Set a default grounded completion."""
-
-        self.text = "Employees receive 21 working days of annual leave. [C1]"
-        self.classifications = 0
-        self.fail = False
-
-    async def complete(
-        self, messages: list[Message], max_tokens: int, temperature: float
-    ) -> ChatResult:
-        """Return the configured answer or a simulated provider failure."""
-
-        if self.fail:
-            raise ExternalServiceError("Language model unavailable")
-        return ChatResult(self.text, "fake", "test-model", 100, 20)
-
-    def stream(self, messages: list[Message], max_tokens: int, temperature: float) -> ChatStream:
-        """Return the configured answer in two deltas."""
-
-        async def produce(stream: ChatStream) -> AsyncGenerator[str, None]:
-            result = await self.complete(messages, max_tokens, temperature)
-            yield result.text[:10]
-            yield result.text[10:]
-            stream.result = result
-
-        return ChatStream(produce)
-
-    async def classify_injection(self, text: str) -> float:
-        """Report a benign model verdict and count classifier calls."""
-
-        self.classifications += 1
-        return 0.0
 
 
 @pytest.fixture
@@ -120,8 +82,10 @@ async def test_grounded_answer(
     ],
 )
 async def test_model_answer_refusals(
-    ask_api: tuple[httpx.AsyncClient, FakeChatClient], indexed_document: str,
-    answer: str, reason: str,
+    ask_api: tuple[httpx.AsyncClient, FakeChatClient],
+    indexed_document: str,
+    answer: str,
+    reason: str,
 ) -> None:
     """Refuse unsupported citations, the sentinel, and unsafe output."""
 
@@ -247,11 +211,13 @@ async def test_ask_routes_share_a_rate_limit(
 async def test_groq_429_falls_back_to_ollama() -> None:
     """Skip retries for a Groq rate limit and use the configured Ollama model."""
 
-    settings = get_settings().model_copy(update={
-        "groq_base_url": "https://groq.test/openai/v1",
-        "ollama_base_url": "http://ollama.test",
-        "groq_api_key": SecretStr("test-key"),
-    })
+    settings = get_settings().model_copy(
+        update={
+            "groq_base_url": "https://groq.test/openai/v1",
+            "ollama_base_url": "http://ollama.test",
+            "groq_api_key": SecretStr("test-key"),
+        }
+    )
     hosts = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -276,11 +242,13 @@ async def test_groq_429_falls_back_to_ollama() -> None:
 async def test_chat_stream_retries_without_unsupported_reasoning_parameter() -> None:
     """Read real SSE framing and use usage supplied with the completion."""
 
-    settings = get_settings().model_copy(update={
-        "groq_base_url": "https://groq.test/openai/v1",
-        "groq_api_key": SecretStr("test-key"),
-        "llm_model": "openai/gpt-oss-20b",
-    })
+    settings = get_settings().model_copy(
+        update={
+            "groq_base_url": "https://groq.test/openai/v1",
+            "groq_api_key": SecretStr("test-key"),
+            "llm_model": "openai/gpt-oss-20b",
+        }
+    )
     bodies = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -293,8 +261,8 @@ async def test_chat_stream_retries_without_unsupported_reasoning_parameter() -> 
             {"choices": [], "usage": {"prompt_tokens": 42, "completion_tokens": 7}},
         ]
         return httpx.Response(
-            200, text="".join(f"data: {json.dumps(frame)}\n\n" for frame in frames)
-            + "data: [DONE]\n\n",
+            200,
+            text="".join(f"data: {json.dumps(frame)}\n\n" for frame in frames) + "data: [DONE]\n\n",
         )
 
     chat = ChatClient(settings, transport=httpx.MockTransport(handler))

@@ -29,9 +29,7 @@ class Chunk:
     word_count: int
 
 
-def chunk_fixed(
-    doc: ExtractedDocument, size_words: int, overlap_words: int
-) -> list[Chunk]:
+def chunk_fixed(doc: ExtractedDocument, size_words: int, overlap_words: int) -> list[Chunk]:
     """Return overlapping word windows with metadata from each window's first word."""
 
     if size_words <= 0 or not 0 <= overlap_words < size_words:
@@ -63,9 +61,7 @@ def chunk_fixed(
     return chunks
 
 
-def chunk_structure(
-    doc: ExtractedDocument, target_words: int, max_words: int
-) -> list[Chunk]:
+def chunk_structure(doc: ExtractedDocument, target_words: int, max_words: int) -> list[Chunk]:
     """Pack text and table blocks into chunks within each source page.
 
     Merge chunks under 40 words into the previous chunk on the same page
@@ -91,9 +87,7 @@ def chunk_structure(
                 block_words = len(block.split())
                 if parts and word_count + block_words > target_words:
                     chunks.append(
-                        _make_chunk(
-                            doc.filename, "\n\n".join(parts), len(chunks), page, heading
-                        )
+                        _make_chunk(doc.filename, "\n\n".join(parts), len(chunks), page, heading)
                     )
                     parts = []
                     word_count = 0
@@ -103,9 +97,7 @@ def chunk_structure(
                 word_count += block_words
 
         if parts:
-            chunks.append(
-                _make_chunk(doc.filename, "\n\n".join(parts), len(chunks), page, heading)
-            )
+            chunks.append(_make_chunk(doc.filename, "\n\n".join(parts), len(chunks), page, heading))
 
     return _merge_short_chunks(doc, chunks, max_words)
 
@@ -126,9 +118,7 @@ def _make_chunk(
     return Chunk(text, header + text, position, page, section, len(text.split()))
 
 
-def _merge_short_chunks(
-    doc: ExtractedDocument, chunks: list[Chunk], max_words: int
-) -> list[Chunk]:
+def _merge_short_chunks(doc: ExtractedDocument, chunks: list[Chunk], max_words: int) -> list[Chunk]:
     pending = deque(chunks)
     merged: list[Chunk] = []
     while pending:
@@ -147,13 +137,10 @@ def _merge_short_chunks(
     return [replace(chunk, position=position) for position, chunk in enumerate(merged)]
 
 
-def _can_merge(
-    first: Chunk, second: Chunk, max_words: int, *, across_pages: bool = False
-) -> bool:
+def _can_merge(first: Chunk, second: Chunk, max_words: int, *, across_pages: bool = False) -> bool:
     return (
-        (across_pages or first.page == second.page)
-        and first.word_count + second.word_count <= max_words
-    )
+        across_pages or first.page == second.page
+    ) and first.word_count + second.word_count <= max_words
 
 
 def _join_chunks(filename: str, first: Chunk, second: Chunk) -> Chunk:

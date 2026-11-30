@@ -1,0 +1,10 @@
+# Tool configuration only. Runtime dependencies live in requirements.txt, and .vercelignore
+# keeps this file out of the Vercel build so it cannot change how dependencies are installed.
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["frontend", "notebooks", "private_corpus", "scratch"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]

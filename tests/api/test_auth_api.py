@@ -15,8 +15,7 @@ from app.config import get_settings
 from app.db import AskLog, Document, SessionFactory, User
 from app.llm_client import get_chat_client, get_embedding_client
 from app.main import app
-from tests.api.test_ask_api import FakeChatClient
-from tests.api.test_documents_api import FakeEmbeddingClient, _assert_error
+from tests.api.support import FakeChatClient, FakeEmbeddingClient, assert_error
 
 _PASSWORD = "sample-test-password"
 _QUESTION = "What annual leave does the policy provide?"
@@ -39,7 +38,9 @@ async def auth_api(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[tuple[httpx
                 yield client, prefix
         finally:
             async with SessionFactory.begin() as session:
-                users = list(await session.scalars(select(User.id).where(User.email.like(prefix + "%"))))
+                users = list(
+                    await session.scalars(select(User.id).where(User.email.like(prefix + "%")))
+                )
                 if users:
                     owners = [str(user_id) for user_id in users]
                     await session.execute(delete(Document).where(Document.owner_id.in_(owners)))
@@ -89,10 +90,12 @@ async def test_duplicate_email(auth_api: tuple[httpx.AsyncClient, str]) -> None:
     duplicate = await client.post(
         "/auth/signup", json={"email": email.upper(), "password": _PASSWORD}
     )
-    _assert_error(duplicate, 409, "email_taken")
+    assert_error(duplicate, 409, "email_taken")
 
 
-async def test_bad_credentials_are_indistinguishable(auth_api: tuple[httpx.AsyncClient, str]) -> None:
+async def test_bad_credentials_are_indistinguishable(
+    auth_api: tuple[httpx.AsyncClient, str],
+) -> None:
     """Use the same response for a wrong password and an unknown email."""
 
     client, prefix = auth_api
@@ -102,9 +105,10 @@ async def test_bad_credentials_are_indistinguishable(auth_api: tuple[httpx.Async
     missing = await client.post(
         "/auth/login", json={"email": f"{prefix}unknown@example.test", "password": "wrong"}
     )
-    assert _assert_error(wrong, 401, "invalid_credentials")["message"] == _assert_error(
-        missing, 401, "invalid_credentials"
-    )["message"]
+    assert (
+        assert_error(wrong, 401, "invalid_credentials")["message"]
+        == assert_error(missing, 401, "invalid_credentials")["message"]
+    )
 
 
 @pytest.mark.parametrize("token", [None, "invalid.jwt.text"])
@@ -116,10 +120,10 @@ async def test_get_documents_requires_a_valid_token(
     client, _ = auth_api
     headers = {"Authorization": f"Bearer {token}"} if token is not None else {}
     response = await client.get("/documents", headers=headers)
-    _assert_error(response, 401, "unauthorized")
+    assert_error(response, 401, "unauthorized")
     assert response.headers["WWW-Authenticate"] == "Bearer"
     samples = await client.post("/documents/samples", headers=headers)
-    _assert_error(samples, 401, "unauthorized")
+    assert_error(samples, 401, "unauthorized")
 
 
 async def test_expired_token(auth_api: tuple[httpx.AsyncClient, str]) -> None:
@@ -131,21 +135,25 @@ async def test_expired_token(auth_api: tuple[httpx.AsyncClient, str]) -> None:
     settings = get_settings()
     token = jwt.encode(
         {"sub": user_id, "iat": now - timedelta(minutes=2), "exp": now - timedelta(minutes=1)},
-        settings.jwt_secret.get_secret_value(), algorithm=settings.jwt_algorithm,
+        settings.jwt_secret.get_secret_value(),
+        algorithm=settings.jwt_algorithm,
     )
     response = await client.get("/documents", headers={"Authorization": f"Bearer {token}"})
-    _assert_error(response, 401, "unauthorized")
+    assert_error(response, 401, "unauthorized")
     assert response.headers["WWW-Authenticate"] == "Bearer"
 
 
-async def test_documents_and_answers_are_owner_scoped(auth_api: tuple[httpx.AsyncClient, str]) -> None:
+async def test_documents_and_answers_are_owner_scoped(
+    auth_api: tuple[httpx.AsyncClient, str],
+) -> None:
     """Keep a second owner's uploads out of direct access, lists, and retrieval."""
 
     client, prefix = auth_api
     owner_a = _bearer(await _signup(client, f"{prefix}a@example.test"))
     owner_b = _bearer(await _signup(client, f"{prefix}b@example.test"))
     uploaded = await client.post(
-        "/documents", headers=owner_b,
+        "/documents",
+        headers=owner_b,
         files={"file": ("private.txt", b"Employees receive 21 working days of annual leave.")},
     )
     assert uploaded.status_code == 201, uploaded.text
@@ -158,7 +166,7 @@ async def test_documents_and_answers_are_owner_scoped(auth_api: tuple[httpx.Asyn
         await client.get(path, headers=owner_a),
         await client.delete(path, headers=owner_a),
     ):
-        _assert_error(response, 404, "document_not_found")
+        assert_error(response, 404, "document_not_found")
     asked = await client.post("/ask", headers=owner_a, json={"question": _QUESTION})
     assert asked.status_code == 200
     assert asked.json()["refusal_reason"] == "no_documents"
@@ -188,7 +196,7 @@ async def test_recent_metrics_are_limited_sorted_and_owner_scoped(
     assert limited.status_code == 200
     assert limited.json() == rows[:1]
     invalid = await client.get("/metrics/recent?limit=201", headers=owner_a)
-    _assert_error(invalid, 422, "validation_error")
+    assert_error(invalid, 422, "validation_error")
 
 
 async def test_login_rate_limit(
@@ -200,8 +208,8 @@ async def test_login_rate_limit(
     monkeypatch.setattr(get_settings(), "rate_limit_login", "2/minute")
     payload = {"email": f"{prefix}unknown@example.test", "password": "wrong"}
     for _ in range(2):
-        _assert_error(await client.post("/auth/login", json=payload), 401, "invalid_credentials")
-    _assert_error(await client.post("/auth/login", json=payload), 429, "rate_limited")
+        assert_error(await client.post("/auth/login", json=payload), 401, "invalid_credentials")
+    assert_error(await client.post("/auth/login", json=payload), 429, "rate_limited")
 
 
 @pytest.mark.parametrize(
@@ -215,7 +223,7 @@ async def test_signup_validates_email_and_password(
 
     client, prefix = auth_api
     signup = await client.post("/auth/signup", json={"email": prefix + email, "password": password})
-    _assert_error(signup, 422, "validation_error")
+    assert_error(signup, 422, "validation_error")
 
 
 async def test_signup_is_rate_limited(
@@ -230,7 +238,7 @@ async def test_signup_is_rate_limited(
     response = await client.post(
         "/auth/signup", json={"email": f"{prefix}limited2@example.com", "password": _PASSWORD}
     )
-    _assert_error(response, 429, "rate_limited")
+    assert_error(response, 429, "rate_limited")
 
 
 async def test_limits_are_public_and_samples_are_throttled(
@@ -258,9 +266,20 @@ async def test_swagger_declares_bearer_security_and_health_is_public(
     schema = (await client.get("/openapi.json")).json()
     bearer = schema["components"]["securitySchemes"]["HTTPBearer"]
     assert bearer["type"] == "http" and bearer["scheme"] == "bearer"
-    for path in ("/documents", "/documents/samples", "/documents/{document_id}", "/ask", "/ask/stream",
-                 "/metrics", "/metrics/recent", "/auth/me"):
-        assert all(operation["security"] == [{"HTTPBearer": []}] for operation in schema["paths"][path].values())
+    for path in (
+        "/documents",
+        "/documents/samples",
+        "/documents/{document_id}",
+        "/ask",
+        "/ask/stream",
+        "/metrics",
+        "/metrics/recent",
+        "/auth/me",
+    ):
+        assert all(
+            operation["security"] == [{"HTTPBearer": []}]
+            for operation in schema["paths"][path].values()
+        )
     assert "security" not in schema["paths"]["/health"]["get"]
 
 
@@ -275,11 +294,12 @@ async def test_example_signing_key_is_rejected(
     response = await client.post(
         "/auth/signup", json={"email": f"{prefix}misconfigured@example.test", "password": _PASSWORD}
     )
-    _assert_error(response, 503, "service_unavailable")
+    assert_error(response, 503, "service_unavailable")
     now = datetime.now(UTC)
     token = jwt.encode(
         {"sub": str(uuid4()), "iat": now, "exp": now + timedelta(hours=1)},
-        example_key, algorithm="HS256",
+        example_key,
+        algorithm="HS256",
     )
     response = await client.get("/documents", headers={"Authorization": f"Bearer {token}"})
-    _assert_error(response, 401, "unauthorized")
+    assert_error(response, 401, "unauthorized")
