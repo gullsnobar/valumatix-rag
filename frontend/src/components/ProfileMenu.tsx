@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react'
 import { LogOut } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { Popover } from './Popover.tsx'
+import { Button } from './ui/Button.tsx'
 
 function displayProfile(email: string) {
   const local = email.split('@')[0]
@@ -15,9 +16,7 @@ function displayProfile(email: string) {
   }
 }
 
-export function ProfileMenu({
-  email, open, setOpen, requestSignOut,
-}: {
+export function ProfileMenu({ email, open, setOpen, requestSignOut }: {
   email: string
   open: boolean
   setOpen: (open: boolean) => void
@@ -37,13 +36,13 @@ export function ProfileMenu({
       <div className="profile-card">
         <span className="avatar" aria-hidden="true">{profile.initials}</span>
         <div className="profile-identity">
-          <span>{profile.name}</span><span className="profile-email muted" title={email}>{email}</span>
+          <span className="profile-name">{profile.name}</span><span className="muted text-sm" title={email}>{email}</span>
         </div>
       </div>
-      <button className="button ghost sign-out" type="button" onClick={() => {
+      <Button variant="ghost" block icon={LogOut} className="sign-out" onClick={() => {
         setOpen(false)
         requestSignOut(trigger.current)
-      }}><LogOut /> Sign out</button>
+      }}>Sign out</Button>
     </Popover>}</AnimatePresence>
   </div>
 }
@@ -66,7 +65,7 @@ export function SignOutDialog({ close, confirm, trigger }: {
       if (trigger?.isConnected) trigger.focus()
     }
   }, [trigger])
-  return <dialog className="sign-out-dialog" ref={dialog} aria-labelledby={title} onKeyDown={(event) => {
+  return <dialog className="dialog" ref={dialog} aria-labelledby={title} onKeyDown={(event) => {
     if (event.key !== 'Tab') return
     const edge = event.shiftKey ? cancel.current : signOut.current
     if (document.activeElement === edge) {
@@ -80,8 +79,8 @@ export function SignOutDialog({ close, confirm, trigger }: {
   }}>
     <h2 id={title}>Sign out of PolicyDesk RAG?</h2>
     <div className="dialog-actions">
-      <button type="button" className="button secondary" ref={cancel} onClick={close}>Cancel</button>
-      <button type="button" className="button primary" ref={signOut} onClick={confirm}>Sign out</button>
+      <Button ref={cancel} onClick={close}>Cancel</Button>
+      <Button ref={signOut} variant="primary" onClick={confirm}>Sign out</Button>
     </div>
   </dialog>
 }

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { DragEvent } from 'react'
-import { LoaderCircle, Upload } from 'lucide-react'
 import type { UploadQueue } from '../hooks/useUploadQueue.ts'
+import { Card } from './ui/Card.tsx'
 
 export function UploadZone({ queue, compact }: { queue: UploadQueue; compact: boolean }) {
   const dragCount = useRef(0)
@@ -32,38 +32,43 @@ export function UploadZone({ queue, compact }: { queue: UploadQueue; compact: bo
       if (!dragCount.current) setDragging(false)
     }}
     onDrop={drop}>
-    <p><Upload aria-hidden="true" /> Drop files here</p>
-    <p className="muted secondary-text">
-      PDF, DOCX, PPTX, MD, TXT{queue.maxUploadMb !== undefined && ` · Up to ${queue.maxUploadMb} MB per file`}
+    <p className="drop-zone-title">Drop files here</p>
+    <p className="text-sm">
+      PDF, DOCX, PPTX, MD, TXT{queue.maxUploadMb !== undefined && <> · up to <span className="tabular">{queue.maxUploadMb}</span> MB per file</>}
     </p>
   </div>
 }
 
 export function SampleProgress() {
-  return <div className="sample-progress" role="status">
-    <LoaderCircle className="busy-spinner" aria-hidden="true" />
-    <div><p>Adding sample documents…</p>
-      <p className="muted secondary-text">This takes a moment while PolicyDesk RAG prepares each file for search.</p></div>
-  </div>
+  return <Card padded className="sample-progress" role="status">
+    <p className="field-label">Adding sample documents…</p>
+    <p className="muted text-sm">PolicyDesk RAG is preparing each file for search. This takes a moment.</p>
+    <div className="progress progress-indeterminate" aria-hidden="true"><span /></div>
+  </Card>
 }
 
 export function UploadRows({ queue }: { queue: UploadQueue }) {
-  return queue.rows.length > 0
-    ? <ul className="upload-rows" aria-label="Uploads" aria-live="polite">
+  if (!queue.rows.length) return null
+  return (
+    <Card as="section" className="upload-list" aria-label="Uploads">
+      <ul aria-live="polite">
         {queue.rows.map((row) => <li key={row.id} className="upload-row">
           <p className="upload-name" title={row.name}>{row.name}</p>
-          {row.status === 'queued' && <p className="muted secondary-text">Queued</p>}
+          {row.status === 'queued' && <p className="upload-status">Queued</p>}
           {row.status === 'uploading' && <>
-            <progress max={100} value={row.progress} aria-label={`Upload progress for ${row.name}`} />
-            <p className="muted secondary-text">{row.progress === 100
-              ? 'Processing file…' : <span className="mono">{row.progress}%</span>}</p>
+            <div className="progress" role="progressbar" aria-label={`Upload progress for ${row.name}`}
+              aria-valuemin={0} aria-valuemax={100} aria-valuenow={row.progress}>
+              <span style={{ width: row.progress + '%' }} />
+            </div>
+            <p className="upload-status tabular">{row.progress === 100 ? 'Processing file…' : row.progress + '%'}</p>
           </>}
-          {row.status === 'uploaded' && <p className="success secondary-text">Uploaded · {row.chunks} chunks</p>}
+          {row.status === 'uploaded' && <p className="upload-status tabular">Uploaded · {row.chunks} chunks</p>}
           {row.status === 'error' && <>
-            <p className="danger secondary-text">{row.error}</p>
-            {row.requestId && <p className="muted secondary-text break-words">Request <span className="mono">{row.requestId}</span></p>}
+            <p className="upload-status error">{row.error}</p>
+            {row.requestId && <p className="upload-status">Request <code>{row.requestId}</code></p>}
           </>}
         </li>)}
       </ul>
-    : null
+    </Card>
+  )
 }
