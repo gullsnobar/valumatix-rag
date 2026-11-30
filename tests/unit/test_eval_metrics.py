@@ -126,7 +126,7 @@ async def test_disabled_fallback_propagates_groq_delay(header: str | None, expec
         "groq_base_url": "https://groq.test/openai/v1",
         "ollama_base_url": "http://ollama.test",
         "groq_api_key": SecretStr("test-key"),
-        "llm_fallback_enabled": False,
+        "fallback_provider": "none",
     })
     hosts: list[str] = []
 

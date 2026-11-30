@@ -2,11 +2,12 @@
 
 import json
 import logging
+import re
 from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from contextlib import aclosing
 from dataclasses import dataclass
 from math import isfinite
-from typing import Self, TypedDict, cast
+from typing import Final, Literal, Self, TypedDict, cast
 
 import httpx
 from starlette.requests import Request
@@ -14,69 +15,120 @@ from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait
 
 from app.config import Settings
 from app.errors import ExternalServiceError, RateLimitedError
+from app.schemas import EmbeddingStatus
 
 logger = logging.getLogger(__name__)
 _CHAT_FAILURES = (
     httpx.HTTPError, httpx.InvalidURL, ValueError, TypeError, KeyError, IndexError, AttributeError,
 )
+EmbeddingKind = Literal["passage", "query"]
+_JINA_BATCH_SIZE: Final = 32
+_JINA_TASKS: Final[dict[EmbeddingKind, str]] = {
+    "passage": "retrieval.passage", "query": "retrieval.query",
+}
+GROQ_FALLBACK: Final = "groq-fallback"
+_THINKING = re.compile(r"<think>.*?(?:</think>|$)\s*", re.S)
 
 
 class EmbeddingClient:
-    """Embed batches over a shared HTTP connection pool."""
+    """Embed batches with Ollama or Jina over a shared HTTP connection pool."""
 
-    def __init__(self, settings: Settings) -> None:
-        """Configure the Ollama endpoint and request timeout."""
+    def __init__(
+        self, settings: Settings, *, transport: httpx.AsyncBaseTransport | None = None
+    ) -> None:
+        """Configure the selected provider's endpoint and request timeout."""
 
         self._settings = settings
+        self._jina = settings.embed_provider == "jina"
         self._client = httpx.AsyncClient(
-            base_url=settings.ollama_base_url, timeout=settings.http_timeout_seconds
+            base_url=settings.jina_base_url if self._jina else settings.ollama_base_url,
+            timeout=settings.http_timeout_seconds,
+            transport=transport,
         )
 
-    async def embed(self, texts: list[str]) -> list[list[float]]:
-        """Return embeddings in input order, retrying transient request failures."""
+    async def embed(self, texts: list[str], kind: EmbeddingKind) -> list[list[float]]:
+        """Return embeddings in input order, retrying transient request failures.
+
+        Jina encodes stored passages and search queries with separate task adapters.
+        Ollama embeds both kinds the same way.
+        """
 
         vectors: list[list[float]] = []
-        batch_size = self._settings.embedding_batch_size
+        batch_size = _JINA_BATCH_SIZE if self._jina else self._settings.embedding_batch_size
         try:
             for start in range(0, len(texts), batch_size):
                 batch = texts[start : start + batch_size]
-                response = await self._request_embeddings(batch)
-                vectors.extend(self._validate_vectors(response.json(), len(batch)))
+                response = await self._request_embeddings(batch, kind)
+                vectors.extend(self._validate_vectors(self._extract(response.json()), len(batch)))
         except (httpx.HTTPError, httpx.InvalidURL, ValueError, OverflowError) as exc:
+            logger.warning("Embedding request failed (%s)", type(exc).__name__)
             raise ExternalServiceError("Embedding service unavailable") from exc
         return vectors
 
-    async def check_health(self) -> bool:
-        """Check whether Ollama responds successfully to its tags endpoint."""
+    async def check_health(self) -> EmbeddingStatus:
+        """Ping Ollama, or report whether a Jina key is set without spending tokens."""
 
+        if self._jina:
+            return "configured" if self._jina_key() else "missing_key"
         try:
             response = await self._client.get("/api/tags")
-            return response.is_success
+            return "ok" if response.is_success else "unavailable"
         except (httpx.HTTPError, httpx.InvalidURL):
-            return False
+            return "unavailable"
 
     async def aclose(self) -> None:
         """Close the shared HTTP client."""
 
         await self._client.aclose()
 
-    async def _request_embeddings(self, batch: list[str]) -> httpx.Response:
+    def _jina_key(self) -> str | None:
+        key = self._settings.jina_api_key
+        if key is None:
+            return None
+        return key.get_secret_value().strip() or None
+
+    async def _request_embeddings(self, batch: list[str], kind: EmbeddingKind) -> httpx.Response:
         retry = AsyncRetrying(
             stop=stop_after_attempt(self._settings.http_max_retries),
             wait=wait_exponential(),
             retry=retry_if_exception(_is_transient),
             reraise=True,
         )
-        return await retry(self._post_batch, batch)
+        return await retry(self._post_batch, batch, kind)
 
-    async def _post_batch(self, batch: list[str]) -> httpx.Response:
+    async def _post_batch(self, batch: list[str], kind: EmbeddingKind) -> httpx.Response:
+        if not self._jina:
+            response = await self._client.post(
+                "/api/embed", json={"model": self._settings.embed_model, "input": batch}
+            )
+            return response.raise_for_status()
+        key = self._jina_key()
+        if key is None:
+            raise ValueError("JINA_API_KEY is not configured")
         response = await self._client.post(
-            "/api/embed", json={"model": self._settings.embed_model, "input": batch}
+            "/embeddings",
+            headers={"Authorization": f"Bearer {key}"},
+            json={
+                "model": self._settings.jina_model,
+                "task": _JINA_TASKS[kind],
+                "dimensions": self._settings.embed_dimensions,
+                "input": batch,
+            },
         )
         return response.raise_for_status()
 
-    def _validate_vectors(self, payload: object, expected_count: int) -> list[list[float]]:
-        vectors = payload.get("embeddings") if isinstance(payload, dict) else None
+    def _extract(self, payload: object) -> object:
+        if not self._jina:
+            return payload.get("embeddings") if isinstance(payload, dict) else None
+        # Jina returns {"data": [{"index": 0, "embedding": [...]}, ...]}.
+        data = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(data, list) or not all(
+            isinstance(item, dict) and type(item.get("index")) is int for item in data
+        ):
+            raise ValueError("Unexpected embedding response")
+        return [item.get("embedding") for item in sorted(data, key=lambda item: item["index"])]
+
+    def _validate_vectors(self, vectors: object, expected_count: int) -> list[list[float]]:
         if not isinstance(vectors, list) or len(vectors) != expected_count:
             raise ValueError("Unexpected embedding count")
         for vector in vectors:
@@ -149,7 +201,7 @@ class _InterruptedChatStream(Exception):
 
 
 class ChatClient:
-    """Use Groq chat completions with an Ollama fallback."""
+    """Use Groq chat completions with an optional Ollama or secondary Groq fallback."""
 
     def __init__(
         self, settings: Settings, *, transport: httpx.AsyncBaseTransport | None = None
@@ -166,10 +218,12 @@ class ChatClient:
     ) -> ChatResult:
         """Return a completion from the first available provider."""
 
-        for provider, model in self._providers():
+        providers = self._providers()
+        for index, (provider, model) in enumerate(providers):
             try:
                 response = await self._send(
-                    provider, self._payload(model, messages, max_tokens, temperature)
+                    provider, self._payload(provider, model, messages, max_tokens, temperature),
+                    final=index == len(providers) - 1,
                 )
                 payload = response.json()
                 text = _completion_text(payload)
@@ -194,8 +248,9 @@ class ChatClient:
             response = await self._post(
                 "groq",
                 self._payload(
-                    self._settings.guard_model, [{"role": "user", "content": text}], 10, 0.0
+                    "groq", self._settings.guard_model, [{"role": "user", "content": text}], 10, 0.0
                 ),
+                final=self._settings.fallback_provider == "none",
             )
             value = _completion_text(response.json()).strip().upper()
             if value in {"MALICIOUS", "JAILBREAK", "INJECTION", "LABEL_1"}:
@@ -216,20 +271,28 @@ class ChatClient:
 
     def _providers(self) -> tuple[tuple[str, str], ...]:
         primary = ("groq", self._settings.llm_model)
-        if self._settings.llm_fallback_enabled:
-            return (primary, ("ollama", self._settings.fallback_llm_model))
+        match self._settings.fallback_provider:
+            case "ollama":
+                return (primary, ("ollama", self._settings.fallback_llm_model))
+            case "groq":
+                return (primary, (GROQ_FALLBACK, self._settings.groq_fallback_model))
         return (primary,)
 
-    @staticmethod
     def _payload(
-        model: str, messages: list[Message], max_tokens: int, temperature: float
+        self, provider: str, model: str, messages: list[Message], max_tokens: int,
+        temperature: float,
     ) -> dict[str, object]:
+        if provider == GROQ_FALLBACK:
+            max_tokens = min(max_tokens, self._settings.llm_max_tokens)
         payload: dict[str, object] = {
             "model": model, "messages": messages, "max_tokens": max_tokens,
             "temperature": temperature,
         }
         if model.startswith("openai/gpt-oss"):
             payload["reasoning_effort"] = "low"
+        elif model.startswith("qwen/qwen3"):
+            # Qwen3 thinks aloud by default, which would spend the capped token budget.
+            payload["reasoning_effort"] = "none"
         return payload
 
     def _retrying(self) -> AsyncRetrying:
@@ -240,18 +303,21 @@ class ChatClient:
             reraise=True,
         )
 
-    async def _send(self, provider: str, payload: dict[str, object]) -> httpx.Response:
-        return await self._retrying()(self._post, provider, payload)
+    async def _send(
+        self, provider: str, payload: dict[str, object], *, final: bool
+    ) -> httpx.Response:
+        return await self._retrying()(self._post, provider, payload, final=final)
 
     async def _post(
-        self, provider: str, payload: dict[str, object], *, stream: bool = False
+        self, provider: str, payload: dict[str, object], *, stream: bool = False,
+        final: bool = False,
     ) -> httpx.Response:
-        if provider == "groq":
-            base = self._settings.groq_base_url
-            headers = {"Authorization": f"Bearer {self._settings.groq_api_key.get_secret_value()}"}
-        else:
+        if provider == "ollama":
             base = f"{self._settings.ollama_base_url.rstrip('/')}/v1"
             headers = {}
+        else:
+            base = self._settings.groq_base_url
+            headers = {"Authorization": f"Bearer {self._settings.groq_api_key.get_secret_value()}"}
         url = f"{base.rstrip('/')}/chat/completions"
         for attempt in range(2):
             request = self._client.build_request("POST", url, json=payload, headers=headers)
@@ -259,13 +325,11 @@ class ChatClient:
             if response.is_success:
                 return response
             try:
-                if (
-                    provider == "groq" and response.status_code == 429
-                    and not self._settings.llm_fallback_enabled
-                ):
+                # Report a Groq rate limit only when no fallback provider remains.
+                if provider != "ollama" and response.status_code == 429 and final:
                     raise RateLimitedError.from_retry_after(response.headers.get("Retry-After"))
                 if (
-                    attempt == 0 and provider == "groq" and response.status_code == 400
+                    attempt == 0 and provider != "ollama" and response.status_code == 400
                     and "reasoning_effort" in payload
                 ):
                     body = (await response.aread()).lower()
@@ -280,16 +344,18 @@ class ChatClient:
     async def _stream(
         self, stream: ChatStream, messages: list[Message], max_tokens: int, temperature: float
     ) -> AsyncGenerator[str, None]:
-        for provider, model in self._providers():
-            payload = self._payload(model, messages, max_tokens, temperature)
+        providers = self._providers()
+        for index, (provider, model) in enumerate(providers):
+            payload = self._payload(provider, model, messages, max_tokens, temperature)
             payload["stream"] = True
-            if provider == "groq":
+            if provider != "ollama":
                 payload["stream_options"] = {"include_usage": True}
+            final = index == len(providers) - 1
             try:
                 async for attempt in self._retrying():
                     with attempt:
                         async with aclosing(
-                            self._read_stream(stream, provider, model, payload, messages)
+                            self._read_stream(stream, provider, model, payload, messages, final)
                         ) as deltas:
                             async for delta in deltas:
                                 yield delta
@@ -303,12 +369,12 @@ class ChatClient:
 
     async def _read_stream(
         self, stream: ChatStream, provider: str, model: str, payload: dict[str, object],
-        messages: list[Message],
+        messages: list[Message], final: bool,
     ) -> AsyncGenerator[str, None]:
         parts: list[str] = []
         usage = None
         finished = False
-        response = await self._post(provider, payload, stream=True)
+        response = await self._post(provider, payload, stream=True, final=final)
         try:
             async for line in response.aiter_lines():
                 if not line.startswith("data:"):
@@ -325,7 +391,8 @@ class ChatClient:
                     if isinstance(delta, str) and delta:
                         parts.append(delta)
                         yield delta
-            if not finished or not "".join(parts).strip():
+            text = _THINKING.sub("", "".join(parts))
+            if not finished or not text.strip():
                 raise ValueError("Incomplete chat stream")
         except _CHAT_FAILURES as exc:
             if parts:
@@ -334,7 +401,7 @@ class ChatClient:
             raise
         finally:
             await response.aclose()
-        stream.result = self._result("".join(parts), provider, model, messages, usage)
+        stream.result = self._result(text, provider, model, messages, usage)
 
     @staticmethod
     def _result(
@@ -358,8 +425,8 @@ def _completion_text(payload: object) -> str:
             message = choices[0].get("message")
             if isinstance(message, dict):
                 text = message.get("content")
-                if isinstance(text, str) and text.strip():
-                    return text
+                if isinstance(text, str) and (answer := _THINKING.sub("", text)).strip():
+                    return answer
     raise ValueError("Empty or malformed chat completion")
 
 

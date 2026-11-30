@@ -12,7 +12,7 @@ from sqlalchemy import delete
 
 from app.config import get_settings
 from app.db import AskLog, Document, SessionFactory
-from app.llm_client import get_embedding_client
+from app.llm_client import EmbeddingKind, get_embedding_client
 from app.main import app, get_owner_id
 from app.repository import count_chunks
 
@@ -20,7 +20,7 @@ from app.repository import count_chunks
 class FakeEmbeddingClient:
     """Return a reproducible vector for each input without contacting Ollama."""
 
-    async def embed(self, texts: list[str]) -> list[list[float]]:
+    async def embed(self, texts: list[str], kind: EmbeddingKind) -> list[list[float]]:
         """Build deterministic vectors of the configured dimension."""
 
         vectors = []
@@ -31,10 +31,10 @@ class FakeEmbeddingClient:
             )
         return vectors
 
-    async def check_health(self) -> bool:
+    async def check_health(self) -> str:
         """Report a healthy fake embedding service."""
 
-        return True
+        return "ok"
 
 
 @pytest.fixture

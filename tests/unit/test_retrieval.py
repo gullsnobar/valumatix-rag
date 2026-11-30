@@ -49,8 +49,8 @@ async def test_retrieval_assigns_ordered_citation_ids(monkeypatch: pytest.Monkey
             yield
 
     class Embedder:
-        async def embed(self, texts: list[str]) -> list[list[float]]:
-            assert texts == ["How much leave?"]
+        async def embed(self, texts: list[str], kind: str) -> list[list[float]]:
+            assert texts == ["How much leave?"] and kind == "query"
             return [[1.0]]
 
     monkeypatch.setattr(retrieval, "dense_search", dense)

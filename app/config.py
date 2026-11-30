@@ -1,12 +1,54 @@
 """Centralize application settings. Deployment secrets come from the environment or .env."""
 
+from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Final, Literal
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from uuid import uuid4
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PUBLIC_OWNER_ID: Final = "public"
+# libpq options that asyncpg rejects as unknown connection arguments.
+_LIBPQ_ONLY_PARAMETERS: Final = frozenset({"sslmode", "channel_binding"})
+
+
+@dataclass(frozen=True)
+class DatabaseTarget:
+    """Hold a SQLAlchemy asyncpg URL and the driver arguments it needs."""
+
+    url: str = field(repr=False)
+    connect_args: dict[str, object]
+
+
+def _unique_statement_name() -> str:
+    return f"__asyncpg_{uuid4()}__"
+
+
+def parse_database_url(raw_url: str) -> DatabaseTarget:
+    """Convert a libpq-style URL, such as Neon's, to the asyncpg form SQLAlchemy expects.
+
+    asyncpg rejects sslmode and channel_binding, so they are removed and SSL is requested
+    through connect_args instead. PgBouncer poolers (hosts containing "-pooler") do not
+    keep prepared statements between transactions, so statement caching is disabled and
+    each prepared statement receives a unique name.
+    """
+
+    parts = urlsplit(raw_url.strip())
+    scheme = "postgresql+asyncpg" if parts.scheme in {"postgres", "postgresql"} else parts.scheme
+    query = parse_qsl(parts.query, keep_blank_values=True)
+    sslmode = next((value for key, value in query if key == "sslmode"), None)
+    kept = [(key, value) for key, value in query if key not in _LIBPQ_ONLY_PARAMETERS]
+    host = (parts.hostname or "").lower()
+    connect_args: dict[str, object] = {}
+    if host.endswith("neon.tech") or (sslmode is not None and sslmode != "disable"):
+        connect_args["ssl"] = "require"
+    if "-pooler" in host:
+        connect_args["statement_cache_size"] = 0
+        connect_args["prepared_statement_name_func"] = _unique_statement_name
+    url = urlunsplit((scheme, parts.netloc, parts.path, urlencode(kept), parts.fragment))
+    return DatabaseTarget(url, connect_args)
 
 
 class Settings(BaseSettings):
@@ -19,17 +61,25 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
-    postgres_user: str
-    postgres_password: str = Field(repr=False)
-    postgres_db: str
+    # Read by docker-compose for the local database. The service connects with DATABASE_URL.
+    postgres_user: str | None = None
+    postgres_password: str | None = Field(default=None, repr=False)
+    postgres_db: str | None = None
     database_url: str = Field(repr=False)
+    # Open a connection per request instead of pooling, for short-lived serverless instances.
+    serverless: bool = False
 
+    embed_provider: Literal["ollama", "jina"] = "ollama"
     ollama_base_url: str = "http://localhost:11434"
     embed_model: str = "bge-m3"
+    jina_api_key: SecretStr | None = None
+    jina_model: str = "jina-embeddings-v3"
+    jina_base_url: str = "https://api.jina.ai/v1"
     embed_dimensions: int = 1024
     embedding_batch_size: int = Field(default=16, gt=0)
+    fallback_provider: Literal["ollama", "groq", "none"] = "ollama"
     fallback_llm_model: str = "qwen2.5:3b"
-    llm_fallback_enabled: bool = True
+    groq_fallback_model: str = "qwen/qwen3.8-27b"
 
     llm_provider: str = "groq"
     groq_base_url: str = "https://api.groq.com/openai/v1"
@@ -63,13 +113,28 @@ class Settings(BaseSettings):
     http_timeout_seconds: float = 30.0
     http_max_retries: int = 3
     database_timeout_seconds: float = Field(default=30.0, gt=0)
-    cors_allowed_origin: str = "http://localhost:5173"
+    # Comma-separated browser origins, for example the local and deployed frontends.
+    cors_origins: str = "http://localhost:5173"
 
     @property
     def max_upload_bytes(self) -> int:
         """Return the configured upload limit in bytes."""
 
         return self.max_upload_mb * 1024 * 1024
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """Split the configured origins, ignoring blanks and trailing slashes."""
+
+        return [
+            origin.strip().rstrip("/") for origin in self.cors_origins.split(",") if origin.strip()
+        ]
+
+    @property
+    def database(self) -> DatabaseTarget:
+        """Return the normalized database URL and its driver arguments."""
+
+        return parse_database_url(self.database_url)
 
 
 @lru_cache

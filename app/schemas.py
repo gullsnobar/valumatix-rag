@@ -24,6 +24,8 @@ _ERROR_EXAMPLE = {
     "request_id": "518c9510-a3cf-4493-9260-92637bf6ff89",
 }
 ServiceStatus = Literal["ok", "unavailable"]
+# Jina is not called by health checks, so only whether its key is set can be reported.
+EmbeddingStatus = Literal["ok", "unavailable", "configured", "missing_key"]
 _EMAIL_ATOM = r"[a-z0-9!#$%&'*+/=?^_\x60{|}~-]+"
 _DOMAIN_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 _EMAIL_ADDRESS = re.compile(rf"{_EMAIL_ATOM}(?:\.{_EMAIL_ATOM})*@(?:{_DOMAIN_LABEL}\.)+{_DOMAIN_LABEL}")
@@ -152,11 +154,17 @@ class HealthOut(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
             "examples": [
-                {"status": "ok", "database": "ok", "embedding_service": "ok"},
                 {
-                    "status": "unavailable",
-                    "database": "ok",
-                    "embedding_service": "unavailable",
+                    "status": "ok", "database": "ok",
+                    "embedding_provider": "ollama", "embedding_service": "ok",
+                },
+                {
+                    "status": "ok", "database": "ok",
+                    "embedding_provider": "jina", "embedding_service": "configured",
+                },
+                {
+                    "status": "unavailable", "database": "ok",
+                    "embedding_provider": "ollama", "embedding_service": "unavailable",
                 },
             ]
         }
@@ -164,7 +172,15 @@ class HealthOut(BaseModel):
 
     status: ServiceStatus = Field(description="Overall readiness.")
     database: ServiceStatus = Field(description="Result of the PostgreSQL connection check.")
-    embedding_service: ServiceStatus = Field(description="Result of the Ollama connection check.")
+    embedding_provider: Literal["ollama", "jina"] = Field(
+        description="Embedding provider selected by EMBED_PROVIDER."
+    )
+    embedding_service: EmbeddingStatus = Field(
+        description=(
+            "Ollama reachability (ok or unavailable), or whether the Jina API key is set "
+            "(configured or missing_key). Jina is not called, so no tokens are spent."
+        )
+    )
 
 
 class AskRequest(BaseModel):

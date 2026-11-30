@@ -130,7 +130,7 @@ async def retrieve(
 ) -> list[RetrievedChunk]:
     """Embed a question, rank its candidates, and assign citations to the final hits."""
 
-    (query_vector,) = await embedder.embed([question])
+    (query_vector,) = await embedder.embed([question], "query")
     with database_errors():
         async with session.begin():
             ranked = await dense_search(session, owner_id, query_vector, settings.candidate_k)

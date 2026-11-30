@@ -122,7 +122,7 @@ async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[get_settings().cors_allowed_origin],
+    allow_origins=get_settings().cors_origin_list,
     allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
     expose_headers=["X-Request-ID", "WWW-Authenticate"],
@@ -326,16 +326,21 @@ async def remove_document(document_id: UUID, owner_id: Owner, session: Session) 
     "/health",
     tags=["system"],
     summary="Check service readiness",
-    description="Check connectivity to PostgreSQL and the Ollama embedding service.",
+    description=(
+        "Check PostgreSQL and the configured embedding provider. Ollama is pinged; "
+        "for Jina only the presence of the API key is reported, so no tokens are spent."
+    ),
     responses={
         503: {"model": HealthOut, "description": "At least one dependency is unavailable."},
         500: _DOCUMENT_RESPONSES[500],
     },
 )
-async def health(response: Response, session: Session, embedder: Embedder) -> HealthOut:
+async def health(
+    response: Response, session: Session, embedder: Embedder, settings: ServiceSettings,
+) -> HealthOut:
     """Report current dependency health and signal service unavailability."""
 
-    report = await check_health(session, embedder)
+    report = await check_health(session, embedder, settings)
     if report.status == "unavailable":
         response.status_code = 503
     return report
