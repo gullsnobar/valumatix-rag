@@ -1,5 +1,7 @@
 # PolicyDesk RAG
 
+[![CI](https://github.com/gullsnobar/valumatix-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/gullsnobar/valumatix-rag/actions/workflows/ci.yml)
+
 ## Overview
 
 PolicyDesk RAG is a retrieval-augmented generation (RAG) service for the fictional Tarnwick Consulting.  
@@ -142,6 +144,9 @@ Backend settings load from the repository-root `.env` or the process environment
 | `RATE_LIMIT_ASK` | `20/minute` | Per-client limit shared by both ask routes |
 | `RATE_LIMIT_UPLOAD` | `30/minute` | Per-client document upload limit |
 | `RATE_LIMIT_LOGIN` | `10/minute` | Per-client login limit |
+| `RATE_LIMIT_SIGNUP` | `5/minute;20/hour` | Per-client signup limit, because each signup runs bcrypt |
+| `RATE_LIMIT_SAMPLES` | `3/minute;10/hour` | Per-client sample loading limit, because it spends embedding tokens |
+| `TRUST_FORWARDED_FOR` | `true` on Vercel, otherwise `false` | Identify rate-limited clients by `X-Forwarded-For`. Enable only behind a proxy that overwrites the header |
 | `COST_PER_MILLION_INPUT_TOKENS` | `0.0` | USD rate used to estimate prompt cost |
 | `COST_PER_MILLION_OUTPUT_TOKENS` | `0.0` | USD rate used to estimate completion cost |
 | `MAX_UPLOAD_MB` | `10` | Upload size limit in 1,024 × 1,024-byte units |
@@ -175,11 +180,11 @@ Open [Swagger UI](http://127.0.0.1:8000/docs). Run `POST /auth/signup` or `POST 
 
 | Method | Path | Auth | Success | Documented error codes |
 | --- | --- | --- | ---: | --- |
-| POST | `/auth/signup` | Public | 201 | 409, 422, 503, 500 |
+| POST | `/auth/signup` | Public | 201 | 409, 422, 429, 503, 500 |
 | POST | `/auth/login` | Public | 200 | 401, 422, 429, 503, 500 |
 | GET | `/auth/me` | Bearer | 200 | 401, 422, 503, 500 |
 | POST | `/documents` | Bearer | 201 | 400, 401, 409, 413, 415, 422, 429, 503, 500 |
-| POST | `/documents/samples` | Bearer | 200 | 401, 422, 503, 500 |
+| POST | `/documents/samples` | Bearer | 200 | 401, 422, 429, 503, 500 |
 | GET | `/documents` | Bearer | 200 | 401, 422, 503, 500 |
 | GET | `/documents/{document_id}` | Bearer | 200 | 401, 404, 422, 503, 500 |
 | DELETE | `/documents/{document_id}` | Bearer | 204 | 401, 404, 422, 503, 500 |
@@ -188,8 +193,9 @@ Open [Swagger UI](http://127.0.0.1:8000/docs). Run `POST /auth/signup` or `POST 
 | GET | `/metrics` | Bearer | 200 | 401, 422, 503, 500 |
 | GET | `/metrics/recent` | Bearer | 200 | 401, 422, 503, 500 |
 | GET | `/health` | Public | 200 | 503, 500 |
+| GET | `/limits` | Public | 200 | 500 |
 
-Uploads use multipart field `file`. Sample loading takes no request body and returns `added`, `skipped_duplicates`, and per-file `rejected` entries for the authenticated owner. Ask requests use JSON with `question` and an optional `top_k` from 1 through 10. Refusals are successful responses with `refused: true` and a `refusal_reason`. The stream sends `stage`, validated `token`, and terminal `done` or `error` events. Once streaming starts, the HTTP status stays 200 and a later failure is sent as an `error` event.
+Uploads use multipart field `file`; `/limits` reports the size limit so clients can reject large files before sending them. Sample loading takes no request body and returns `added`, `skipped_duplicates`, and per-file `rejected` entries for the authenticated owner. Ask requests use JSON with `question` and an optional `top_k` from 1 through 10. Refusals are successful responses with `refused: true` and a `refusal_reason`. The stream sends `stage`, validated `token`, and terminal `done` or `error` events. Once streaming starts, the HTTP status stays 200 and a later failure is sent as an `error` event.
 
 Errors generally use `{"error":{"code":"…","message":"…","request_id":"…"}}`. Look for the same request ID in `X-Request-ID`. A dependency failure on `/health` returns its regular readiness body with HTTP 503.
 
@@ -201,7 +207,7 @@ From the activated Python environment with PostgreSQL running, run:
 python -m pytest -q
 ```
 
-The current suite passed **146 cases**, including 107 unit cases and 39 API cases. It covers extraction, chunking, retrieval, guardrails, evaluation metrics, uploads and sample loading, cascading deletes, JWT and ownership, SSE, rate limits, fallback providers, Jina embeddings, Neon URL handling, CORS, and telemetry. API tests use real PostgreSQL with fake embedding and generation clients, so they avoid live model calls.
+The current suite passed **152 cases**, including 111 unit cases and 41 API cases. GitHub Actions runs it, plus the frontend lint and build, on every push. It covers extraction, chunking, retrieval, guardrails, evaluation metrics, uploads and sample loading, cascading deletes, JWT and ownership, SSE, rate limits, fallback providers, Jina embeddings, Neon URL handling, CORS, and telemetry. API tests use real PostgreSQL with fake embedding and generation clients, so they avoid live model calls.
 
 Run `npm run lint` and `npm run build` from `frontend/` for the web client.
 
