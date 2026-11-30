@@ -1,7 +1,7 @@
 import { expireSession, getAccessToken } from './session.ts'
 import type {
   AuthResponse, Credentials, DocumentListOut, DocumentOut, ErrorResponse,
-  HealthOut, MetricsOut, RecentMetricOut, SampleDocumentsOut, UserOut,
+  HealthOut, LimitsOut, MetricsOut, RecentMetricOut, SampleDocumentsOut, UserOut,
 } from './types.ts'
 
 // Development reads .env.development; production builds require VITE_API_URL (see vite.config.ts).
@@ -90,6 +90,7 @@ export const api = {
     request<void>(`/documents/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   metrics: (signal?: AbortSignal) => request<MetricsOut>('/metrics', { signal }),
   recentMetrics: (signal?: AbortSignal) => request<RecentMetricOut[]>('/metrics/recent?limit=50', { signal }),
+  limits: (signal?: AbortSignal) => request<LimitsOut>('/limits', { signal, authenticated: false }),
   health: (signal?: AbortSignal) =>
     request<HealthOut>('/health', { signal, acceptedStatuses: [503], authenticated: false }),
 }

@@ -33,7 +33,9 @@ export function UploadZone({ queue, compact }: { queue: UploadQueue; compact: bo
     }}
     onDrop={drop}>
     <p><Upload aria-hidden="true" /> Drop files here</p>
-    <p className="muted secondary-text">PDF, DOCX, PPTX, MD, TXT · Up to 10 MB per file</p>
+    <p className="muted secondary-text">
+      PDF, DOCX, PPTX, MD, TXT{queue.maxUploadMb !== undefined && ` · Up to ${queue.maxUploadMb} MB per file`}
+    </p>
   </div>
 }
 

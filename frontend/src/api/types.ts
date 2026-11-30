@@ -112,6 +112,10 @@ export interface RecentMetricOut {
 
 type ServiceStatus = 'ok' | 'unavailable'
 
+export interface LimitsOut {
+  max_upload_mb: number
+}
+
 export interface HealthOut {
   status: ServiceStatus
   database: ServiceStatus
