@@ -3,8 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, uploadDocument } from '../api/client.ts'
 import type { DocumentListOut } from '../api/types.ts'
 import { documentKey } from './useDocuments.ts'
-
-const MAX_FILE_SIZE = 10 * 1024 * 1024
+import { useLimits } from './useLimits.ts'
 
 export interface UploadRow {
   id: string
@@ -26,7 +25,6 @@ function uploadError(error: unknown): { error: string; requestId?: string | null
   const messages: Record<number, string> = {
     409: 'Already uploaded.',
     415: 'Unsupported file type.',
-    413: 'File exceeds the 10 MB limit.',
   }
   return {
     error: error.status
@@ -38,6 +36,7 @@ function uploadError(error: unknown): { error: string; requestId?: string | null
 
 export function useUploadQueue(ownerId: string) {
   const client = useQueryClient()
+  const maxUploadMb = useLimits().data?.max_upload_mb
   const [rows, setRows] = useState<UploadRow[]>([])
   const tasks = useRef<Task[]>([])
   const active = useRef<AbortController | null>(null)
@@ -61,7 +60,10 @@ export function useUploadQueue(ownerId: string) {
         if (!task) break
         update(task.id, { status: 'uploading' })
         try {
-          if (task.file.size > MAX_FILE_SIZE) throw new ApiError(413, 'file_too_large', 'File is too large.')
+          // Reject early: a body above the host's limit never reaches the API to get a clear error.
+          if (maxUploadMb !== undefined && task.file.size > maxUploadMb * 1024 * 1024) {
+            throw new ApiError(413, 'file_too_large', `File exceeds the ${maxUploadMb} MB limit.`)
+          }
           const document = await uploadDocument(task.file, (progress) => update(task.id, { progress }), controller.signal)
           if (controller.signal.aborted) return
           update(task.id, { chunks: document.num_chunks, progress: 100, status: 'uploaded' })
@@ -93,7 +95,7 @@ export function useUploadQueue(ownerId: string) {
     void drain()
   }
 
-  return { rows, enqueue }
+  return { rows, enqueue, maxUploadMb }
 }
 
 export type UploadQueue = ReturnType<typeof useUploadQueue>

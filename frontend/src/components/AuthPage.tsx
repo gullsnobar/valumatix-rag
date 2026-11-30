@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, Ref } from 'react'
-import { Eye, EyeOff, LoaderCircle } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import { Link, Navigate } from 'react-router'
 import { ApiError } from '../api/client.ts'
 import type { Credentials } from '../api/types.ts'
 import { useAuth } from '../hooks/auth.ts'
 import { useRouteNotice } from '../hooks/notices.ts'
 import { AuthLayout } from './AuthLayout.tsx'
-import { Notice } from './Notice.tsx'
+import { Button } from './ui/Button.tsx'
+import { Field, Input } from './ui/Input.tsx'
+import { Toast } from './ui/Toast.tsx'
 
 type AuthFields = Credentials & { confirmation: string }
 type Errors = Partial<Record<keyof AuthFields, string>>
@@ -47,7 +49,7 @@ function PasswordStrength({ password }: { password: string }) {
     <div className="strength-segments" data-level={level} aria-hidden="true">
       {strengthLabels.map((name, index) => <span key={name} data-filled={index < level} />)}
     </div>
-    <p className="secondary-text muted">{label}</p>
+    <p className="field-hint">{label}</p>
   </div>
 }
 
@@ -61,25 +63,19 @@ function PasswordField({ id, value, error, busy, change, fieldRef, signup }: {
 } & ({ id: 'password'; signup: boolean } | { id: 'confirmation'; signup?: true })) {
   const [visible, setVisible] = useState(false)
   const confirmation = id === 'confirmation'
-  const label = confirmation ? 'Confirm password' : 'Password'
   const describedBy = [error && id + '-error', id === 'password' && signup && 'password-strength'].filter(Boolean).join(' ')
 
-  return <div className="field">
-    <label htmlFor={id}>{label}</label>
+  return <Field id={id} label={confirmation ? 'Confirm password' : 'Password'} error={error}
+    hint={signup && !confirmation ? <PasswordStrength password={value} /> : undefined}>
     <div className="password-field">
-      <input id={id} ref={fieldRef} className="input" type={visible ? 'text' : 'password'}
-        disabled={busy} autoComplete={signup ? 'new-password' : 'current-password'} value={value}
-        onChange={(event) => change(event.currentTarget.value)} aria-invalid={Boolean(error)}
-        aria-describedby={describedBy || undefined} />
-      <button className="icon-button password-toggle" type="button" disabled={busy}
+      <Input id={id} ref={fieldRef} type={visible ? 'text' : 'password'} disabled={busy}
+        autoComplete={signup ? 'new-password' : 'current-password'} value={value} invalid={Boolean(error)}
+        onChange={(event) => change(event.currentTarget.value)} aria-describedby={describedBy || undefined} />
+      <Button variant="ghost" size="sm" className="password-toggle" icon={visible ? EyeOff : Eye} disabled={busy}
         onClick={() => setVisible(!visible)}
-        aria-label={(visible ? 'Hide ' : 'Show ') + (confirmation ? 'password confirmation' : 'password')}>
-        {visible ? <EyeOff /> : <Eye />}
-      </button>
+        aria-label={(visible ? 'Hide ' : 'Show ') + (confirmation ? 'password confirmation' : 'password')} />
     </div>
-    {error && <p className="field-error" id={id + '-error'}>{error}</p>}
-    {signup && !confirmation && <PasswordStrength password={value} />}
-  </div>
+  </Field>
 }
 
 export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
@@ -143,16 +139,14 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   return <AuthLayout>
     <div className="auth-intro">
       <h1>{signup ? 'Create your account' : 'Welcome back'}</h1>
-      <p className="muted">{signup ? 'Start asking questions about your documents.' : 'Sign in to your workspace.'}</p>
+      <p>{signup ? 'Start asking questions about your documents.' : 'Sign in to your workspace.'}</p>
     </div>
     <form noValidate onSubmit={(event) => { void submit(event) }} className="auth-form" aria-busy={busy}>
-      <div className="field">
-        <label htmlFor="email">Email</label>
-        <input id="email" ref={email} className="input" type="email" autoComplete="email" disabled={busy}
-          value={values.email} onChange={(event) => change('email', event.currentTarget.value)}
-          aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'email-error' : undefined} />
-        {errors.email && <p className="field-error" id="email-error">{errors.email}</p>}
-      </div>
+      <Field id="email" label="Email" error={errors.email}>
+        <Input id="email" ref={email} type="email" autoComplete="email" disabled={busy} value={values.email}
+          onChange={(event) => change('email', event.currentTarget.value)} invalid={Boolean(errors.email)}
+          aria-describedby={errors.email ? 'email-error' : undefined} />
+      </Field>
       <PasswordField id="password" fieldRef={password} signup={signup} value={values.password}
         error={errors.password} busy={busy} change={(value) => change('password', value)} />
       {signup && <PasswordField id="confirmation" fieldRef={confirmation} signup value={values.confirmation}
@@ -160,15 +154,14 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
       {failure && <p className="auth-error" role="alert">
         {failure.message}{failure.code === 'email_taken' && <> <Link to="/login" className="text-link">Sign in</Link></>}
       </p>}
-      <button type="submit" className="button primary auth-submit" disabled={busy || auth.status === 'pending'}>
-        {busy && <LoaderCircle className="busy-spinner" aria-hidden="true" />}
+      <Button type="submit" variant="primary" block loading={busy} disabled={auth.status === 'pending'}>
         {busy ? signup ? 'Creating account…' : 'Signing in…' : signup ? 'Create account' : 'Sign in'}
-      </button>
+      </Button>
     </form>
-    <p className="auth-alternate muted">
+    <p className="auth-alternate">
       {signup ? 'Already have an account?' : 'New here?'}{' '}
       <Link to={signup ? '/login' : '/signup'} className="text-link">{signup ? 'Sign in' : 'Create an account'}</Link>
     </p>
-    {notice && <Notice notice={notice} dismiss={() => setNotice(null)} />}
+    {notice && <Toast notice={notice} dismiss={() => setNotice(null)} />}
   </AuthLayout>
 }

@@ -1,5 +1,6 @@
 """Centralize application settings. Deployment secrets come from the environment or .env."""
 
+import os
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Final, Literal
@@ -81,7 +82,6 @@ class Settings(BaseSettings):
     fallback_llm_model: str = "qwen2.5:3b"
     groq_fallback_model: str = "qwen/qwen3.8-27b"
 
-    llm_provider: str = "groq"
     groq_base_url: str = "https://api.groq.com/openai/v1"
     groq_api_key: SecretStr
     llm_model: str = "openai/gpt-oss-20b"
@@ -106,6 +106,11 @@ class Settings(BaseSettings):
     rate_limit_ask: str = "20/minute"
     rate_limit_upload: str = "30/minute"
     rate_limit_login: str = "10/minute"
+    # Signup hashes with bcrypt and samples spend embedding tokens, so both are throttled.
+    rate_limit_signup: str = "5/minute;20/hour"
+    rate_limit_samples: str = "3/minute;10/hour"
+    # Vercel overwrites X-Forwarded-For with the caller's address, so trust it only there.
+    trust_forwarded_for: bool = Field(default_factory=lambda: os.environ.get("VERCEL") == "1")
     # Groq free tier. Set actual prices for paid tiers.
     cost_per_million_input_tokens: float = Field(default=0.0, ge=0)
     cost_per_million_output_tokens: float = Field(default=0.0, ge=0)

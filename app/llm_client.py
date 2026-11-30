@@ -19,12 +19,19 @@ from app.schemas import EmbeddingStatus
 
 logger = logging.getLogger(__name__)
 _CHAT_FAILURES = (
-    httpx.HTTPError, httpx.InvalidURL, ValueError, TypeError, KeyError, IndexError, AttributeError,
+    httpx.HTTPError,
+    httpx.InvalidURL,
+    ValueError,
+    TypeError,
+    KeyError,
+    IndexError,
+    AttributeError,
 )
 EmbeddingKind = Literal["passage", "query"]
 _JINA_BATCH_SIZE: Final = 32
 _JINA_TASKS: Final[dict[EmbeddingKind, str]] = {
-    "passage": "retrieval.passage", "query": "retrieval.query",
+    "passage": "retrieval.passage",
+    "query": "retrieval.query",
 }
 GROQ_FALLBACK: Final = "groq-fallback"
 _THINKING = re.compile(r"<think>.*?(?:</think>|$)\s*", re.S)
@@ -88,13 +95,7 @@ class EmbeddingClient:
         return key.get_secret_value().strip() or None
 
     async def _request_embeddings(self, batch: list[str], kind: EmbeddingKind) -> httpx.Response:
-        retry = AsyncRetrying(
-            stop=stop_after_attempt(self._settings.http_max_retries),
-            wait=wait_exponential(),
-            retry=retry_if_exception(_is_transient),
-            reraise=True,
-        )
-        return await retry(self._post_batch, batch, kind)
+        return await _retrying(self._settings)(self._post_batch, batch, kind)
 
     async def _post_batch(self, batch: list[str], kind: EmbeddingKind) -> httpx.Response:
         if not self._jina:
@@ -139,6 +140,17 @@ class EmbeddingClient:
             ):
                 raise ValueError("Invalid embedding vector")
         return [[float(value) for value in vector] for vector in vectors]
+
+
+def _retrying(settings: Settings) -> AsyncRetrying:
+    """Retry transport errors and 5xx responses with exponential backoff."""
+
+    return AsyncRetrying(
+        stop=stop_after_attempt(settings.http_max_retries),
+        wait=wait_exponential(),
+        retry=retry_if_exception(_is_transient),
+        reraise=True,
+    )
 
 
 def _is_transient(exc: BaseException) -> bool:
@@ -209,9 +221,7 @@ class ChatClient:
         """Create one HTTP connection pool for both chat providers."""
 
         self._settings = settings
-        self._client = httpx.AsyncClient(
-            timeout=settings.http_timeout_seconds, transport=transport
-        )
+        self._client = httpx.AsyncClient(timeout=settings.http_timeout_seconds, transport=transport)
 
     async def complete(
         self, messages: list[Message], max_tokens: int, temperature: float
@@ -222,7 +232,8 @@ class ChatClient:
         for index, (provider, model) in enumerate(providers):
             try:
                 response = await self._send(
-                    provider, self._payload(provider, model, messages, max_tokens, temperature),
+                    provider,
+                    self._payload(provider, model, messages, max_tokens, temperature),
                     final=index == len(providers) - 1,
                 )
                 payload = response.json()
@@ -232,14 +243,10 @@ class ChatClient:
                 logger.warning("Chat provider %s failed (%s)", provider, type(exc).__name__)
         raise ExternalServiceError("Language model unavailable")
 
-    def stream(
-        self, messages: list[Message], max_tokens: int, temperature: float
-    ) -> ChatStream:
+    def stream(self, messages: list[Message], max_tokens: int, temperature: float) -> ChatStream:
         """Return an iterator over deltas with final usage on its result field."""
 
-        return ChatStream(
-            lambda stream: self._stream(stream, messages, max_tokens, temperature)
-        )
+        return ChatStream(lambda stream: self._stream(stream, messages, max_tokens, temperature))
 
     async def classify_injection(self, text: str) -> float | None:
         """Return an optional Groq Prompt Guard probability."""
@@ -279,13 +286,19 @@ class ChatClient:
         return (primary,)
 
     def _payload(
-        self, provider: str, model: str, messages: list[Message], max_tokens: int,
+        self,
+        provider: str,
+        model: str,
+        messages: list[Message],
+        max_tokens: int,
         temperature: float,
     ) -> dict[str, object]:
         if provider == GROQ_FALLBACK:
             max_tokens = min(max_tokens, self._settings.llm_max_tokens)
         payload: dict[str, object] = {
-            "model": model, "messages": messages, "max_tokens": max_tokens,
+            "model": model,
+            "messages": messages,
+            "max_tokens": max_tokens,
             "temperature": temperature,
         }
         if model.startswith("openai/gpt-oss"):
@@ -295,21 +308,17 @@ class ChatClient:
             payload["reasoning_effort"] = "none"
         return payload
 
-    def _retrying(self) -> AsyncRetrying:
-        return AsyncRetrying(
-            stop=stop_after_attempt(self._settings.http_max_retries),
-            wait=wait_exponential(),
-            retry=retry_if_exception(_is_transient),
-            reraise=True,
-        )
-
     async def _send(
         self, provider: str, payload: dict[str, object], *, final: bool
     ) -> httpx.Response:
-        return await self._retrying()(self._post, provider, payload, final=final)
+        return await _retrying(self._settings)(self._post, provider, payload, final=final)
 
     async def _post(
-        self, provider: str, payload: dict[str, object], *, stream: bool = False,
+        self,
+        provider: str,
+        payload: dict[str, object],
+        *,
+        stream: bool = False,
         final: bool = False,
     ) -> httpx.Response:
         if provider == "ollama":
@@ -329,7 +338,9 @@ class ChatClient:
                 if provider != "ollama" and response.status_code == 429 and final:
                     raise RateLimitedError.from_retry_after(response.headers.get("Retry-After"))
                 if (
-                    attempt == 0 and provider != "ollama" and response.status_code == 400
+                    attempt == 0
+                    and provider != "ollama"
+                    and response.status_code == 400
                     and "reasoning_effort" in payload
                 ):
                     body = (await response.aread()).lower()
@@ -352,7 +363,7 @@ class ChatClient:
                 payload["stream_options"] = {"include_usage": True}
             final = index == len(providers) - 1
             try:
-                async for attempt in self._retrying():
+                async for attempt in _retrying(self._settings):
                     with attempt:
                         async with aclosing(
                             self._read_stream(stream, provider, model, payload, messages, final)
@@ -368,8 +379,13 @@ class ChatClient:
         raise ExternalServiceError("Language model unavailable")
 
     async def _read_stream(
-        self, stream: ChatStream, provider: str, model: str, payload: dict[str, object],
-        messages: list[Message], final: bool,
+        self,
+        stream: ChatStream,
+        provider: str,
+        model: str,
+        payload: dict[str, object],
+        messages: list[Message],
+        final: bool,
     ) -> AsyncGenerator[str, None]:
         parts: list[str] = []
         usage = None

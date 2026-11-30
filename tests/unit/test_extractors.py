@@ -28,8 +28,7 @@ def test_every_supported_corpus_file_extracts_meaningful_text(
     paths = sorted(
         path
         for path in corpus_dir.iterdir()
-        if path.suffix.lower() in SUPPORTED_EXTENSIONS
-        and path.name != "scanned_office_notice.pdf"
+        if path.suffix.lower() in SUPPORTED_EXTENSIONS and path.name != "scanned_office_notice.pdf"
     )
 
     assert paths
@@ -96,9 +95,7 @@ def test_markdown_splits_on_level_two_headings(corpus_dir: Path) -> None:
 
     document = _extract_file(corpus_dir / "security_it_policy.md")
 
-    assert any(
-        section.section == "3. Incident Reporting" for section in document.sections
-    )
+    assert any(section.section == "3. Incident Reporting" for section in document.sections)
 
 
 def test_unknown_extension_is_rejected() -> None:

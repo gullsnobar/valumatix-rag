@@ -27,7 +27,14 @@ from app.llm_client import ChatClient, EmbeddingClient, EmbeddingKind
 from app.retrieval import retrieve
 from app.schemas import AskRequest
 from evals.judge import MAX_RATE_RETRIES, JudgeClient, summarize_judgements
-from evals.metrics import GoldenItem, aggregate, hit_at_k, matches_source, recall_at_k, reciprocal_rank
+from evals.metrics import (
+    GoldenItem,
+    aggregate,
+    hit_at_k,
+    matches_source,
+    recall_at_k,
+    reciprocal_rank,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = ROOT / "evals" / "results"
@@ -119,7 +126,9 @@ async def _index_corpus(
         for path in files:
             data = await asyncio.to_thread(path.read_bytes)
             try:
-                document = await ingest_document(data, path.name, owner, session, embedder, scoped_settings)
+                document = await ingest_document(
+                    data, path.name, owner, session, embedder, scoped_settings
+                )
                 indexed.append({"file": path.name, "chunks": document.num_chunks})
             except NoExtractableTextError as exc:
                 skipped.append({"file": path.name, "reason": exc.error_code})
@@ -150,16 +159,23 @@ async def _measure_retrieval(
                 "recall@8": recall_at_k(chunks, item, 8),
                 "mrr": reciprocal_rank(chunks, item),
             }
-            rows.append({
-                **item, "metrics": scores,
-                "retrieved": [
-                    {**asdict(chunk), "matched_sources": [
-                        source["file"] for source in item["expected_sources"]
-                        if matches_source(chunk, source)
-                    ]}
-                    for chunk in chunks
-                ],
-            })
+            rows.append(
+                {
+                    **item,
+                    "metrics": scores,
+                    "retrieved": [
+                        {
+                            **asdict(chunk),
+                            "matched_sources": [
+                                source["file"]
+                                for source in item["expected_sources"]
+                                if matches_source(chunk, source)
+                            ],
+                        }
+                        for chunk in chunks
+                    ],
+                }
+            )
     overall = _retrieval_report(rows)
     logger.info("%s MRR %.4f, recall@4 %.4f", config, overall["mrr"], overall["recall@4"])
     return {
@@ -182,8 +198,9 @@ async def _ask(
                 service = AskService(session, embedder, chat, settings, owner, request_id)
                 result = await service.answer(AskRequest(question=item["question"], top_k=4))
                 latency = await session.scalar(
-                    select(AskLog.latency_ms)
-                    .where(AskLog.owner_id == owner, AskLog.request_id == request_id)
+                    select(AskLog.latency_ms).where(
+                        AskLog.owner_id == owner, AskLog.request_id == request_id
+                    )
                 )
             answer = result.model_dump(mode="json")
             return {
@@ -205,8 +222,16 @@ async def _ask(
 
 def _config_signature(config: str, settings: Settings, corpus_digest: str) -> Payload:
     fields = (
-        "chunk_size_words", "chunk_overlap_words", "chunk_max_words", "embed_model",
-        "candidate_k", "rrf_k", "min_similarity", "llm_max_tokens", "llm_temperature", "guard_model",
+        "chunk_size_words",
+        "chunk_overlap_words",
+        "chunk_max_words",
+        "embed_model",
+        "candidate_k",
+        "rrf_k",
+        "min_similarity",
+        "llm_max_tokens",
+        "llm_temperature",
+        "guard_model",
     )
     return {
         "version": _CACHE_VERSION,
@@ -223,13 +248,21 @@ def _embedding_model(settings: Settings) -> str:
 
 
 async def _measure_answers(
-    winner: str, items: list[GoldenItem], embedder: EmbeddingClient,
-    settings: Settings, cache: ResultCache, corpus_digest: str,
+    winner: str,
+    items: list[GoldenItem],
+    embedder: EmbeddingClient,
+    settings: Settings,
+    cache: ResultCache,
+    corpus_digest: str,
 ) -> list[Payload]:
     strategy, mode = winner.split("+")
-    configuration = settings.model_copy(update={
-        "chunk_strategy": strategy, "retrieval_mode": mode, "fallback_provider": "none",
-    })
+    configuration = settings.model_copy(
+        update={
+            "chunk_strategy": strategy,
+            "retrieval_mode": mode,
+            "fallback_provider": "none",
+        }
+    )
     signature = _config_signature(winner, configuration, corpus_digest)
     chat = ChatClient(configuration)
     rows = []
@@ -279,7 +312,9 @@ async def _judge_answer(
                 rating = await judge.faithfulness(row["answer"], cited)
             else:
                 rating = await judge.correctness(
-                    row["question"], row["reference_answer"], row["answer"],
+                    row["question"],
+                    row["reference_answer"],
+                    row["answer"],
                     key_facts=row["key_facts"],
                 )
             if rating["score"] is not None or rating["reason"] == "judge_parse_error":
@@ -292,9 +327,13 @@ def _answer_summary(rows: list[Payload], settings: Settings) -> Payload:
     answerable = sum(row["answerable"] for row in rows)
     unanswerable = len(rows) - answerable
     latencies = [row["latency_ms"] for row in rows if row.get("latency_ms") is not None]
-    percentiles = quantiles(latencies, n=100, method="inclusive") if len(latencies) > 1 else latencies * 99
+    percentiles = (
+        quantiles(latencies, n=100, method="inclusive") if len(latencies) > 1 else latencies * 99
+    )
     result = {
-        "items": len(rows), "answerable": answerable, "unanswerable": unanswerable,
+        "items": len(rows),
+        "answerable": answerable,
+        "unanswerable": unanswerable,
         "answered": outcomes["answered"],
         "correct_refusals": outcomes["correct_refusal"],
         "hallucinations": outcomes["hallucination"],
@@ -321,20 +360,38 @@ def _answer_summary(rows: list[Payload], settings: Settings) -> Payload:
 
 def _show_summary(summary: Payload) -> None:
     scores = summary["retrieval"]
-    print(f"{'Configuration':<18} {'Hit@1':>7} {'Hit@4':>7} {'Recall@4':>9} {'Recall@8':>9} {'MRR':>7}")
+    print(
+        f"{'Configuration':<18} {'Hit@1':>7} {'Hit@4':>7} "
+        f"{'Recall@4':>9} {'Recall@8':>9} {'MRR':>7}"
+    )
     for name, report in scores.items():
-        print(f"{name:<18} " + " ".join(
-            f"{report['overall'][metric]:>{width}.3f}"
-            for metric, width in (("hit@1", 7), ("hit@4", 7), ("recall@4", 9), ("recall@8", 9), ("mrr", 7))
-        ))
+        print(
+            f"{name:<18} "
+            + " ".join(
+                f"{report['overall'][metric]:>{width}.3f}"
+                for metric, width in (
+                    ("hit@1", 7),
+                    ("hit@4", 7),
+                    ("recall@4", 9),
+                    ("recall@8", 9),
+                    ("mrr", 7),
+                )
+            )
+        )
     print(f"Winner: {summary['winner']}")
     if summary["answers"] is not None:
-        print(f"\n{'Language':<9} {'Correctness':>12} {'Faithfulness':>12} {'Refusals':>9} {'Hallucinations':>14} {'Errors':>7}")
+        print(
+            f"\n{'Language':<9} {'Correctness':>12} {'Faithfulness':>12} "
+            f"{'Refusals':>9} {'Hallucinations':>14} {'Errors':>7}"
+        )
         for name, group in summary["answers"].items():
             correctness = f"{group['correctness']['passed']}/{group['correctness']['scored']}"
             faithfulness = f"{group['faithfulness']['passed']}/{group['faithfulness']['scored']}"
             refusals = f"{group['correct_refusals']}/{group['unanswerable']}"
-            print(f"{name:<9} {correctness:>12} {faithfulness:>12} {refusals:>9} {group['hallucinations']:>14} {group['errors']:>7}")
+            print(
+                f"{name:<9} {correctness:>12} {faithfulness:>12} {refusals:>9} "
+                f"{group['hallucinations']:>14} {group['errors']:>7}"
+            )
 
 
 async def _run(args: argparse.Namespace) -> None:
@@ -342,10 +399,16 @@ async def _run(args: argparse.Namespace) -> None:
     items: list[GoldenItem] = json.loads(GOLDEN_SET.read_text(encoding="utf-8"))
     answerable = [item for item in items if item["answerable"]]
     files = sorted(
-        path for path in (ROOT / "corpus").rglob("*")
+        path
+        for path in (ROOT / "corpus").rglob("*")
         if path.is_file() and path.suffix.lower() in SUPPORTED_EXTENSIONS
     )
-    corpus_digest = _digest([[str(path.relative_to(ROOT)), hashlib.sha256(path.read_bytes()).hexdigest()] for path in files])
+    corpus_digest = _digest(
+        [
+            [str(path.relative_to(ROOT)), hashlib.sha256(path.read_bytes()).hexdigest()]
+            for path in files
+        ]
+    )
     configurations = list(dict.fromkeys(args.configs))
     strategies = list(dict.fromkeys(name.split("+")[0] for name in configurations))
     owners = {f"eval-{strategy}" for strategy in strategies}
@@ -362,24 +425,43 @@ async def _run(args: argparse.Namespace) -> None:
             await init_db()
             await _clear_documents(owners)
             try:
-                index = {strategy: await _index_corpus(strategy, files, embedder, settings) for strategy in strategies}
+                index = {
+                    strategy: await _index_corpus(strategy, files, embedder, settings)
+                    for strategy in strategies
+                }
                 questions = [item["question"] for item in answerable]
-                vectors = _QuestionEmbeddings(dict(zip(questions, await embedder.embed(questions, "query"), strict=True)))
+                vectors = _QuestionEmbeddings(
+                    dict(zip(questions, await embedder.embed(questions, "query"), strict=True))
+                )
                 retrieval = {
                     name: await _measure_retrieval(name, answerable, vectors, settings)
                     for name in configurations
                 }
-                winner = max(configurations, key=lambda name: (
-                    retrieval[name]["overall"]["mrr"], retrieval[name]["overall"]["recall@4"],
-                ))
-                write_json(retrieval_path, {
-                    "timestamp": timestamp, "embedding": embedding, "index": index, "winner": winner,
-                    "mrr_depth": 8, "configurations": retrieval,
-                })
+                winner = max(
+                    configurations,
+                    key=lambda name: (
+                        retrieval[name]["overall"]["mrr"],
+                        retrieval[name]["overall"]["recall@4"],
+                    ),
+                )
+                write_json(
+                    retrieval_path,
+                    {
+                        "timestamp": timestamp,
+                        "embedding": embedding,
+                        "index": index,
+                        "winner": winner,
+                        "mrr_depth": 8,
+                        "configurations": retrieval,
+                    },
+                )
                 summary = {
-                    "timestamp": timestamp, "embedding": embedding,
-                    "winner": winner, "retrieval_file": retrieval_path.name,
-                    "answers_file": None, "answers": None,
+                    "timestamp": timestamp,
+                    "embedding": embedding,
+                    "winner": winner,
+                    "retrieval_file": retrieval_path.name,
+                    "answers_file": None,
+                    "answers": None,
                     "retrieval": {
                         name: {key: report[key] for key in ("overall", "languages")}
                         for name, report in retrieval.items()
@@ -387,19 +469,29 @@ async def _run(args: argparse.Namespace) -> None:
                 }
                 if not args.retrieval_only:
                     cache = ResultCache(RESULTS_DIR / "cache.json", enabled=not args.no_cache)
-                    rows = await _measure_answers(winner, items, embedder, settings, cache, corpus_digest)
+                    rows = await _measure_answers(
+                        winner, items, embedder, settings, cache, corpus_digest
+                    )
                     answer_summary = {
                         "overall": _answer_summary(rows, settings),
                         **{
-                            language: _answer_summary([row for row in rows if row["language"] == language], settings)
+                            language: _answer_summary(
+                                [row for row in rows if row["language"] == language], settings
+                            )
                             for language in ("en", "ur")
                         },
                     }
-                    write_json(answers_path, {
-                        "timestamp": timestamp, "configuration": winner,
-                        "answer_model": settings.llm_model, "judge_model": settings.judge_model,
-                        "summary": answer_summary, "items": rows,
-                    })
+                    write_json(
+                        answers_path,
+                        {
+                            "timestamp": timestamp,
+                            "configuration": winner,
+                            "answer_model": settings.llm_model,
+                            "judge_model": settings.judge_model,
+                            "summary": answer_summary,
+                            "items": rows,
+                        },
+                    )
                     summary.update(answers_file=answers_path.name, answers=answer_summary)
                 write_json(RESULTS_DIR / f"latest_summary{tag}.json", summary)
                 _show_summary(summary)
@@ -415,9 +507,13 @@ def main() -> None:
     """Read CLI options and execute the requested evaluation stages."""
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--retrieval-only", action="store_true", help="Skip generation and judging.")
+    parser.add_argument(
+        "--retrieval-only", action="store_true", help="Skip generation and judging."
+    )
     parser.add_argument("--configs", nargs="+", choices=CONFIGS, default=CONFIGS)
-    parser.add_argument("--no-cache", action="store_true", help="Avoid reading or writing model results.")
+    parser.add_argument(
+        "--no-cache", action="store_true", help="Avoid reading or writing model results."
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(message)s")
     logger.setLevel(logging.INFO)

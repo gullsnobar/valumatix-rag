@@ -95,7 +95,11 @@ def check_answer(answer: str) -> GuardResult:
 def extract_citations(answer: str) -> list[str]:
     """List distinct citation IDs in order of first appearance."""
 
-    return list(dict.fromkeys(_CITATION.findall(_normalize_citations(answer))))
+    return _cited_ids(_normalize_citations(answer))
+
+
+def _cited_ids(normalized: str) -> list[str]:
+    return list(dict.fromkeys(_CITATION.findall(normalized)))
 
 
 def _normalize_citations(answer: str) -> str:
@@ -123,7 +127,7 @@ def validate_citations(
 
     available = {chunk.citation_id for chunk in retrieved}
     normalized = _normalize_citations(answer)
-    cited = list(dict.fromkeys(_CITATION.findall(normalized)))
+    cited = _cited_ids(normalized)
     valid = [citation for citation in cited if citation in available]
     invalid = [citation for citation in cited if citation not in available]
     clean_answer = _CITATION.sub(lambda m: m[0] if m[1] in available else "", normalized)

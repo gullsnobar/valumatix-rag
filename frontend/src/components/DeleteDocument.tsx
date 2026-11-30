@@ -7,10 +7,9 @@ import { errorNotice } from '../hooks/notices.ts'
 import type { Notify } from '../hooks/notices.ts'
 import { documentKey } from '../hooks/useDocuments.ts'
 import { Popover } from './Popover.tsx'
+import { Button } from './ui/Button.tsx'
 
-export function DeleteDocument({
-  document, ownerId, notify,
-}: { document: DocumentOut; ownerId: string; notify: Notify }) {
+export function DeleteDocument({ document, ownerId, notify }: { document: DocumentOut; ownerId: string; notify: Notify }) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const client = useQueryClient()
@@ -30,20 +29,16 @@ export function DeleteDocument({
   })
   return (
     <div className="popover-anchor">
-      <button
-        type="button" className="icon-button delete-trigger" aria-label={`Delete ${document.filename}`}
-        title="Delete document" aria-expanded={open} aria-controls={open ? id : undefined}
-        disabled={mutation.isPending} onClick={() => setOpen(!open)}
-      ><Trash2 /></button>
+      <Button variant="ghost" size="sm" icon={Trash2} aria-label={`Delete ${document.filename}`} title="Delete document"
+        aria-expanded={open} aria-controls={open ? id : undefined} disabled={mutation.isPending}
+        onClick={() => setOpen(!open)} />
       {open && <Popover id={id} label="Confirm document deletion" busy={mutation.isPending} onClose={() => setOpen(false)}>
         <p className="popover-title">Delete document?</p>
-        <p className="muted secondary-text">{document.filename}</p>
-        {mutation.isError && <p className="danger secondary-text">Deletion failed. You can try again.</p>}
+        <p className="muted text-sm">{document.filename}</p>
+        {mutation.isError && <p className="field-error">Deletion failed. You can try again.</p>}
         <div className="popover-actions">
-          <button className="button secondary compact" type="button" disabled={mutation.isPending}
-            onClick={() => setOpen(false)}>Cancel</button>
-          <button className="button secondary destructive compact" type="button" disabled={mutation.isPending}
-            onClick={() => mutation.mutate()}>{mutation.isPending ? 'Deleting…' : 'Delete'}</button>
+          <Button size="sm" disabled={mutation.isPending} onClick={() => setOpen(false)}>Cancel</Button>
+          <Button size="sm" variant="danger" loading={mutation.isPending} onClick={() => mutation.mutate()}>Delete</Button>
         </div>
       </Popover>}
     </div>

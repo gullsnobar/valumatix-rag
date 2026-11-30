@@ -27,8 +27,11 @@ def item() -> GoldenItem:
     """Require evidence covering two separate files."""
 
     return {
-        "id": "example", "question": "What can I claim?", "type": "multi_doc",
-        "language": "en", "answerable": True,
+        "id": "example",
+        "question": "What can I claim?",
+        "type": "multi_doc",
+        "language": "en",
+        "answerable": True,
         "expected_sources": [
             {"file": "remote.md", "evidence": ["stipend", "15,000"]},
             {"file": "expense.md", "evidence": ["3,000"]},
@@ -74,11 +77,13 @@ def test_mean_reciprocal_rank_excludes_unanswerable_items(item: GoldenItem) -> N
     unanswerable = {**item, "answerable": False}
     assert hit_at_k(chunks, unanswerable, 4) is None
     assert recall_at_k(chunks, unanswerable, 4) is None
-    assert aggregate([
-        {"mrr": reciprocal_rank(chunks, item)},
-        {"mrr": reciprocal_rank([], item)},
-        {"mrr": reciprocal_rank(chunks, unanswerable)},
-    ]) == {"mrr": 0.25}
+    assert aggregate(
+        [
+            {"mrr": reciprocal_rank(chunks, item)},
+            {"mrr": reciprocal_rank([], item)},
+            {"mrr": reciprocal_rank(chunks, unanswerable)},
+        ]
+    ) == {"mrr": 0.25}
 
 
 def test_judge_json_is_parsed_with_fences() -> None:
@@ -94,25 +99,34 @@ def test_judge_json_is_parsed_with_fences() -> None:
 async def test_correctness_judge_uses_explicit_key_facts() -> None:
     """Send the key-facts checklist together with the reference and answer."""
 
-    settings = get_settings().model_copy(update={
-        "groq_base_url": "https://groq.test/openai/v1",
-        "groq_api_key": SecretStr("test-key"),
-    })
+    settings = get_settings().model_copy(
+        update={
+            "groq_base_url": "https://groq.test/openai/v1",
+            "groq_api_key": SecretStr("test-key"),
+        }
+    )
 
     def respond(request: httpx.Request) -> httpx.Response:
         payload = json.loads(request.content)
         assert "ALL key_facts" in payload["messages"][0]["content"]
         assert json.loads(payload["messages"][1]["content"]) == {
-            "question": "Hotel limit?", "reference_answer": "PKR 15,000 with pre-approval.",
-            "system_answer": "PKR 15,000.", "key_facts": ["PKR 15,000", "pre-approval"],
+            "question": "Hotel limit?",
+            "reference_answer": "PKR 15,000 with pre-approval.",
+            "system_answer": "PKR 15,000.",
+            "key_facts": ["PKR 15,000", "pre-approval"],
         }
-        return httpx.Response(200, json={
-            "choices": [{"message": {"content": '{"score": 0, "reason": "Missing approval."}'}}]
-        })
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": '{"score": 0, "reason": "Missing approval."}'}}]
+            },
+        )
 
     async with JudgeClient(settings, transport=httpx.MockTransport(respond)) as judge:
         score = await judge.correctness(
-            "Hotel limit?", "PKR 15,000 with pre-approval.", "PKR 15,000.",
+            "Hotel limit?",
+            "PKR 15,000 with pre-approval.",
+            "PKR 15,000.",
             key_facts=["PKR 15,000", "pre-approval"],
         )
     assert score == {"score": 0, "reason": "Missing approval."}
@@ -122,12 +136,14 @@ async def test_correctness_judge_uses_explicit_key_facts() -> None:
 async def test_disabled_fallback_propagates_groq_delay(header: str | None, expected: float) -> None:
     """Return retry timing to the evaluation runner without sending an Ollama request."""
 
-    settings = get_settings().model_copy(update={
-        "groq_base_url": "https://groq.test/openai/v1",
-        "ollama_base_url": "http://ollama.test",
-        "groq_api_key": SecretStr("test-key"),
-        "fallback_provider": "none",
-    })
+    settings = get_settings().model_copy(
+        update={
+            "groq_base_url": "https://groq.test/openai/v1",
+            "ollama_base_url": "http://ollama.test",
+            "groq_api_key": SecretStr("test-key"),
+            "fallback_provider": "none",
+        }
+    )
     hosts: list[str] = []
 
     def respond(request: httpx.Request) -> httpx.Response:

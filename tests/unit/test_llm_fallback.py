@@ -42,10 +42,13 @@ async def test_groq_fallback_uses_secondary_model() -> None:
         if body["model"] == settings.llm_model:
             return httpx.Response(429, headers={"Retry-After": "30"})
         content = "<think>Check the travel policy.</think>PKR 15,000 per night. [C1]"
-        return httpx.Response(200, json={
-            "choices": [{"message": {"content": content}}],
-            "usage": {"prompt_tokens": 50, "completion_tokens": 9},
-        })
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": content}}],
+                "usage": {"prompt_tokens": 50, "completion_tokens": 9},
+            },
+        )
 
     chat = ChatClient(settings, transport=httpx.MockTransport(respond))
     try:
@@ -123,19 +126,24 @@ async def test_no_fallback_raises_after_groq_fails() -> None:
     assert hosts == ["groq.test", "groq.test"]
 
 
-async def test_ollama_fallback_is_the_default() -> None:
+async def test_ollama_fallback_is_the_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep the local behaviour: Groq first, then the configured Ollama model."""
 
+    monkeypatch.delenv("FALLBACK_PROVIDER", raising=False)
     settings = Settings(
-        _env_file=None, database_url="postgresql+asyncpg://localhost/test",
-        groq_api_key="test-key", jwt_secret="test",
+        _env_file=None,
+        database_url="postgresql+asyncpg://localhost/test",
+        groq_api_key="test-key",
+        jwt_secret="test",
+        groq_base_url="https://groq.test/openai/v1",
+        ollama_base_url="http://ollama.test",
     )
     assert settings.fallback_provider == "ollama"
     hosts: list[str] = []
 
     def respond(request: httpx.Request) -> httpx.Response:
         hosts.append(request.url.host)
-        if request.url.host == "api.groq.com":
+        if request.url.host == "groq.test":
             return httpx.Response(429)
         assert json.loads(request.content)["model"] == settings.fallback_llm_model
         return httpx.Response(200, json={"choices": [{"message": {"content": "Answer [C1]"}}]})
@@ -145,5 +153,5 @@ async def test_ollama_fallback_is_the_default() -> None:
         result = await chat.complete(_MESSAGES, 100, 0.1)
     finally:
         await chat.aclose()
-    assert hosts == ["api.groq.com", "localhost"]
+    assert hosts == ["groq.test", "ollama.test"]
     assert result.provider == "ollama"

@@ -13,6 +13,8 @@ export interface ShellContext {
   addingSamples: boolean
   loadSamples: () => void
   pickFiles: () => void
+  /** Element in the top bar where a page renders its actions. */
+  actionsSlot: HTMLElement | null
 }
 
 export function useShell() {

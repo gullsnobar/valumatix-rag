@@ -1,5 +1,6 @@
 """Verify chunk text, structure, and metadata on corpus and synthetic inputs."""
 
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -82,16 +83,16 @@ def test_both_strategies_on_every_text_bearing_file(
                 assert any(row.startswith(("|---", "| ---")) for row in rows), path.name
 
 
-def test_structure_chunk_minimum_across_corpus(
-    corpus_dir: Path, chunk_settings: Settings
-) -> None:
+def test_structure_chunk_minimum_across_corpus(corpus_dir: Path, chunk_settings: Settings) -> None:
     """Require forty words per structure chunk when a document has multiple chunks."""
 
     for path in _text_corpus_paths(corpus_dir):
         doc = extract_document(path.read_bytes(), path.name)
         chunks = chunk_document(doc, chunk_settings)
         if len(chunks) > 1:
-            short = [(chunk.position, chunk.word_count) for chunk in chunks if chunk.word_count < 40]
+            short = [
+                (chunk.position, chunk.word_count) for chunk in chunks if chunk.word_count < 40
+            ]
             assert not short, f"{path.name}: short chunks (position, words): {short}"
 
 
@@ -123,9 +124,7 @@ def test_expense_policy_keeps_hotel_row_with_its_header(
 
     path = corpus_dir / "expense_policy.pdf"
     doc = extract_document(path.read_bytes(), path.name)
-    chunks = chunk_structure(
-        doc, chunk_settings.chunk_size_words, chunk_settings.chunk_max_words
-    )
+    chunks = chunk_structure(doc, chunk_settings.chunk_size_words, chunk_settings.chunk_max_words)
     assert any(
         any(line.startswith("|") and "Expense" in line for line in chunk.text.splitlines())
         and any(line.startswith("|") and "15,000" in line for line in chunk.text.splitlines())
@@ -140,7 +139,7 @@ def test_fixed_windows_overlap_by_configured_words(chunk_settings: Settings) -> 
     overlap = chunk_settings.chunk_overlap_words
     chunks = chunk_fixed(doc, chunk_settings.chunk_size_words, overlap)
     assert len(chunks) > 1
-    for previous, current in zip(chunks, chunks[1:]):
+    for previous, current in pairwise(chunks):
         assert previous.text.split()[-overlap:] == current.text.split()[:overlap]
     assert chunks[-1].text.endswith("word599")
 
@@ -154,7 +153,10 @@ def test_fixed_uses_metadata_of_first_word() -> None:
     )
     chunks = chunk_fixed(doc, 4, 1)
     assert [(chunk.page, chunk.section) for chunk in chunks] == [
-        (1, "First"), (1, "First"), (2, "Second"), (2, "Second")
+        (1, "First"),
+        (1, "First"),
+        (2, "Second"),
+        (2, "Second"),
     ]
     assert "second0" in chunks[1].text
 
@@ -204,7 +206,8 @@ def test_structure_merges_sections_and_small_tails_on_their_own_page() -> None:
     )
     chunks = chunk_structure(doc, 45, 60)
     assert [(chunk.page, chunk.section, chunk.word_count) for chunk in chunks] == [
-        (1, "First", 54), (2, "Next page", 10)
+        (1, "First", 54),
+        (2, "Next page", 10),
     ]
 
 
@@ -225,7 +228,7 @@ def test_structure_merges_short_chunks_with_eligible_neighbors(
     doc = _document(
         *(
             ExtractedSection(_words(size, heading.lower()), 1, heading)
-            for heading, size in zip(headings, section_sizes)
+            for heading, size in zip(headings, section_sizes, strict=True)
         )
     )
     chunks = chunk_structure(doc, 110, 140)

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { BarChart3, CircleHelp, ExternalLink, FileText, Menu, MessageSquareText, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
@@ -16,10 +16,12 @@ import { useSampleDocuments } from '../hooks/useSampleDocuments.ts'
 import { useUploadQueue } from '../hooks/useUploadQueue.ts'
 import { Brand } from './Brand.tsx'
 import { HowItWorks } from './HowItWorks.tsx'
-import { Notice } from './Notice.tsx'
 import { ProfileMenu, SignOutDialog } from './ProfileMenu.tsx'
 import { SlideOver } from './SlideOver.tsx'
 import { ThemeControl } from './ThemeControl.tsx'
+import { Button } from './ui/Button.tsx'
+import { Skeleton } from './ui/Skeleton.tsx'
+import { Toast } from './ui/Toast.tsx'
 
 const navigation = [
   { path: '/', label: 'Ask', description: 'Ask questions and check the source passages.', Icon: MessageSquareText },
@@ -39,6 +41,10 @@ function HealthIndicator({ health, failed }: { health?: HealthOut; failed: boole
   </div>
 }
 
+function PageFallback() {
+  return <div className="page-container standard-page"><Skeleton lines={4} label="Loading page" /></div>
+}
+
 export function AppShell({ user }: { user: UserOut }) {
   const [notice, setNotice] = useRouteNotice()
   const [railCollapsed, setRailCollapsed] = useState(() => localStorage.getItem(railKey) === 'true')
@@ -47,6 +53,7 @@ export function AppShell({ user }: { user: UserOut }) {
   const [profileOpen, setProfileOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [signOut, setSignOut] = useState<{ trigger: HTMLButtonElement | null } | null>(null)
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null)
   const uploadsInput = useRef<HTMLInputElement>(null)
   const mobile = useMediaQuery('(width < 1024px)')
   const reduced = useReducedMotion()
@@ -92,7 +99,7 @@ export function AppShell({ user }: { user: UserOut }) {
 
   const pickFiles = () => uploadsInput.current?.click()
   const data: ShellContext = {
-    ownerId: user.id, uploads, conversation, notify: setNotice, pickFiles,
+    ownerId: user.id, uploads, conversation, notify: setNotice, pickFiles, actionsSlot,
     draft, setDraft, addingSamples: samples.isPending,
     loadSamples: () => { if (!samples.isPending) samples.mutate() },
   }
@@ -101,11 +108,9 @@ export function AppShell({ user }: { user: UserOut }) {
     return <div className={'rail-content' + (collapsed ? ' rail-collapsed' : '')}>
       <Link to="/" className="rail-brand" aria-label="PolicyDesk RAG" title={collapsed ? 'PolicyDesk RAG' : undefined}
         onClick={closeDrawer}><Brand /></Link>
-      {canCollapse && <button type="button" className="icon-button rail-toggle"
-        aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'} aria-expanded={!collapsed}
-        onClick={toggleRail} title={collapsed ? 'Expand navigation' : 'Collapse navigation'}>
-        {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-      </button>}
+      {canCollapse && <Button variant="ghost" size="sm" className="rail-toggle"
+        icon={collapsed ? PanelLeftOpen : PanelLeftClose} aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+        aria-expanded={!collapsed} title={collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={toggleRail} />}
       <div className="rail-main">
         <nav className="rail-links" aria-label="Main navigation">
           {navigation.map(({ path, label, Icon }) => <NavLink key={path} to={path} end onClick={closeDrawer}
@@ -114,16 +119,17 @@ export function AppShell({ user }: { user: UserOut }) {
             className={({ isActive }) => 'rail-link' + (isActive ? ' selected' : '')}>
             <Icon aria-hidden="true" />
             <span className="rail-label">{label}</span>
-            {path === '/documents' && <span className="rail-count rail-label mono" aria-hidden="true">
-              {documents.data?.total ?? '—'}
+            {path === '/documents' && <span className="rail-count rail-label tabular" aria-hidden="true">
+              {documents.data?.total ?? '–'}
             </span>}
           </NavLink>)}
         </nav>
         <section className="rail-help" aria-label="Help">
-          <h2 className="rail-label">Help</h2>
+          <h2 className="rail-heading rail-label">Help</h2>
           <button className="rail-link" type="button" aria-label="How it works" aria-haspopup="dialog"
-            title={collapsed ? 'How it works' : undefined}
-            onClick={openGuide}><CircleHelp aria-hidden="true" /><span className="rail-label">How it works</span></button>
+            title={collapsed ? 'How it works' : undefined} onClick={openGuide}>
+            <CircleHelp aria-hidden="true" /><span className="rail-label">How it works</span>
+          </button>
           <a className="rail-link" href={API_DOCS_URL} target="_blank" rel="noopener noreferrer"
             aria-label="API documentation (opens in a new tab)" title={collapsed ? 'API documentation' : undefined}>
             <ExternalLink aria-hidden="true" /><span className="rail-label">API documentation</span>
@@ -151,13 +157,15 @@ export function AppShell({ user }: { user: UserOut }) {
       <div className="workspace">
         <header className="top-bar">
           <div className="page-container top-bar-inner">
-            {mobile && <button className="icon-button" type="button" aria-label="Open navigation"
+            {mobile && <Button variant="ghost" icon={Menu} aria-label="Open navigation"
               aria-expanded={drawer === 'navigation'} aria-controls={drawer === 'navigation' ? 'mobile-navigation' : undefined}
-              onClick={() => { setProfileOpen(false); setDrawer('navigation') }}><Menu /></button>}
-            <div className="top-bar-heading"><h1>{page.label}</h1><p className="muted">{page.description}</p></div>
+              onClick={() => { setProfileOpen(false); setDrawer('navigation') }} />}
+            <div className="top-bar-heading"><h1>{page.label}</h1><p>{page.description}</p></div>
             <div className="top-bar-actions">
-              <button className="icon-button" type="button" aria-label="Help" title="How it works"
-                aria-haspopup="dialog" onClick={openGuide}><CircleHelp /></button>
+              <div className="page-actions" ref={setActionsSlot} />
+              <span className="top-bar-divider" aria-hidden="true" />
+              <Button variant="ghost" icon={CircleHelp} aria-label="Help" title="How it works"
+                aria-haspopup="dialog" onClick={openGuide} />
               <ProfileMenu email={user.email} open={profileOpen}
                 setOpen={setProfileOpen} requestSignOut={(trigger) => setSignOut({ trigger })} />
             </div>
@@ -165,7 +173,7 @@ export function AppShell({ user }: { user: UserOut }) {
         </header>
         <main key={page.path} id="main-content" tabIndex={-1}
           className={'app-content ' + (page.path === '/' ? 'app-content-ask' : 'page-scroll')}>
-          <Outlet context={data} />
+          <Suspense fallback={<PageFallback />}><Outlet context={data} /></Suspense>
         </main>
       </div>
       <SlideOver open={drawer === 'guide' || (mobile && drawer === 'navigation')}
@@ -173,14 +181,14 @@ export function AppShell({ user }: { user: UserOut }) {
         title={drawer === 'guide' ? 'How it works' : 'Navigation'}
         side={drawer === 'guide' ? 'right' : 'left'}
         id={drawer === 'guide' ? 'policy-guide' : 'mobile-navigation'} onClose={closeDrawer}
-        footer={drawer === 'guide' && <button className="button primary" type="button" onClick={closeDrawer}>Got it</button>}>
+        footer={drawer === 'guide' && <Button variant="primary" onClick={closeDrawer}>Got it</Button>}>
         {drawer === 'guide' ? <HowItWorks chooseQuestion={chooseQuestion} /> : railContents(false, false)}
       </SlideOver>
       {signOut && <SignOutDialog trigger={signOut.trigger} close={() => setSignOut(null)} confirm={() => {
         void navigate('/login', { replace: true, state: { message: 'You have been signed out of PolicyDesk RAG.' } })
         logout()
       }} />}
-      {notice && <Notice notice={notice} dismiss={() => setNotice(null)} />}
+      {notice && <Toast notice={notice} dismiss={() => setNotice(null)} />}
     </div>
   )
 }

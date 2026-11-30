@@ -8,8 +8,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import PUBLIC_OWNER_ID, get_settings
-from app.db import AskLog, DOCUMENT_HASH_CONSTRAINT, Document, DocumentChunk, User, database_errors
-from app.errors import DocumentNotFoundError, DuplicateDocumentError, EmailTakenError, ExternalServiceError
+from app.db import DOCUMENT_HASH_CONSTRAINT, AskLog, Document, DocumentChunk, User, database_errors
+from app.errors import (
+    DocumentNotFoundError,
+    DuplicateDocumentError,
+    EmailTakenError,
+    ExternalServiceError,
+)
 from app.ingestion.chunking import Chunk
 from app.schemas import MetricsOut
 
@@ -124,9 +129,7 @@ async def list_documents(session: AsyncSession, owner_id: str) -> list[Document]
         return list(documents)
 
 
-async def get_document(
-    session: AsyncSession, owner_id: str, document_id: UUID
-) -> Document:
+async def get_document(session: AsyncSession, owner_id: str, document_id: UUID) -> Document:
     """Fetch an owned document or raise the same error as for a missing ID."""
 
     with database_errors():
@@ -138,9 +141,7 @@ async def get_document(
     return document
 
 
-async def delete_document(
-    session: AsyncSession, owner_id: str, document_id: UUID
-) -> None:
+async def delete_document(session: AsyncSession, owner_id: str, document_id: UUID) -> None:
     """Delete an owned document and let PostgreSQL cascade to its chunks."""
 
     with database_errors():
@@ -163,9 +164,7 @@ async def count_chunks(
         total = await session.scalar(
             select(func.count())
             .select_from(DocumentChunk)
-            .where(
-                DocumentChunk.owner_id == owner_id, DocumentChunk.document_id == document_id
-            )
+            .where(DocumentChunk.owner_id == owner_id, DocumentChunk.document_id == document_id)
         )
     return total or 0
 
@@ -210,7 +209,8 @@ async def compute_metrics(session: AsyncSession, owner_id: str) -> MetricsOut:
     ).where(*filters)
     providers = (
         select(AskLog.provider, func.count(AskLog.id))
-        .where(*filters, AskLog.provider.is_not(None)).group_by(AskLog.provider)
+        .where(*filters, AskLog.provider.is_not(None))
+        .group_by(AskLog.provider)
     )
     with database_errors():
         summary = (await session.execute(statement)).mappings().one()

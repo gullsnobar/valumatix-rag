@@ -23,7 +23,7 @@ Allow about 30 minutes. You need a GitHub account with this repository pushed to
 | Fallback after a Groq failure | Ollama `qwen2.5:3b` | Secondary Groq model `qwen/qwen3.8-27b`, shown as `groq-fallback` |
 | Upload limit | 10 MB | 4 MB (`MAX_UPLOAD_MB=4`, below Vercel's 4.5 MB request limit) |
 | Frontend API address | `frontend/.env.development` | `VITE_API_URL`, set in the frontend Vercel project |
-| Rate limits | Counted per process | Counted per Vercel instance, so they are approximate |
+| Rate limits | Counted per process and client address | Counted per Vercel instance and caller (read from Vercel's `X-Forwarded-For`), so they are approximate |
 
 Embeddings from the two models are not compatible. Documents embedded with `bge-m3` cannot be searched with Jina, and the reverse is also true. Keep separate databases for local and production. If you switch `EMBED_PROVIDER` on a database that already holds documents, delete those documents and add them again.
 
@@ -151,7 +151,7 @@ The answer cites its sources. Click a citation to see the passage it came from.
 - Vercel preview deployments have different addresses. Add each one, separated by commas, or test on the production address.
 - Redeploy the backend after any change.
 
-A request larger than the upload limit also appears as a CORS error, because Vercel rejects it before the app can add CORS headers. See the upload limit below.
+A request body above 4.5 MB from another client, such as a script, also appears as a CORS error, because Vercel rejects it before the app can add CORS headers. See the upload limit below.
 
 **`/health` returns 503.** The response body names the failing part.
 
@@ -163,7 +163,7 @@ A request larger than the upload limit also appears as a CORS error, because Ver
 
 **Slow first request after a deployment or a quiet period.** Vercel starts a new instance, imports the PDF and AI libraries, and checks the database tables. This first request can take several seconds, sometimes longer when Neon is also waking up. Later requests reuse the warm instance and are much faster. The health indicator in the app may show *degraded* briefly, then recover.
 
-**Uploads fail for files larger than 4 MB.** Vercel accepts request bodies up to 4.5 MB. `MAX_UPLOAD_MB=4` makes the app reject larger files with a clear `file_too_large` message. Vercel rejects anything above 4.5 MB before it reaches the app, with `413 FUNCTION_PAYLOAD_TOO_LARGE`, and the browser may report it as a network or CORS error. Split or compress large documents, or upload them in a local run.
+**Uploads fail for files larger than 4 MB.** Vercel accepts request bodies up to 4.5 MB, so production sets `MAX_UPLOAD_MB=4`. The web client reads this limit from `GET /limits` and rejects larger files before sending them, with *File exceeds the 4 MB limit*. Other clients receive `413 file_too_large` from the app. Above 4.5 MB they get Vercel's own `413 FUNCTION_PAYLOAD_TOO_LARGE`, which a browser may report as a network or CORS error. Split or compress large documents, or upload them in a local run.
 
 **Every question gets "I couldn't find this in your documents."** Check that `MIN_SIMILARITY=0.314` is set on the backend and redeploy. The default, 0.45, suits local `bge-m3`, but Jina scores the same passages lower.
 

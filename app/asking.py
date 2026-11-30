@@ -19,7 +19,14 @@ from app.errors import ExternalServiceError, RagServiceError
 from app.graph import State, build_graph
 from app.llm_client import ChatClient, EmbeddingClient
 from app.repository import insert_ask_log
-from app.schemas import AskRequest, AskResponse, CitationOut, ErrorBody, ErrorResponse, RetrievedChunkOut
+from app.schemas import (
+    AskRequest,
+    AskResponse,
+    CitationOut,
+    ErrorBody,
+    ErrorResponse,
+    RetrievedChunkOut,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -28,8 +35,13 @@ class AskService:
     """Run the question workflow with request-scoped dependencies."""
 
     def __init__(
-        self, session: AsyncSession, embedder: EmbeddingClient, chat: ChatClient,
-        settings: Settings, owner_id: str, request_id: str,
+        self,
+        session: AsyncSession,
+        embedder: EmbeddingClient,
+        chat: ChatClient,
+        settings: Settings,
+        owner_id: str,
+        request_id: str,
     ) -> None:
         """Bind the request's services, ownership, and correlation ID."""
 
@@ -68,9 +80,9 @@ class AskService:
         error: ErrorBody | None = None
         try:
             with tracing_context(enabled=False):
-                async with aclosing(build_graph().astream(
-                    state, self._config, stream_mode=["custom", "values"]
-                )) as events:
+                async with aclosing(
+                    build_graph().astream(state, self._config, stream_mode=["custom", "values"])
+                ) as events:
                     async for mode, payload in events:
                         if mode == "values":
                             state = payload
@@ -84,10 +96,12 @@ class AskService:
         except Exception as exc:
             logger.error(
                 "Question stream failed (%s)\n%s",
-                type(exc).__name__, "".join(traceback.format_tb(exc.__traceback__)),
+                type(exc).__name__,
+                "".join(traceback.format_tb(exc.__traceback__)),
             )
             error = ErrorBody(
-                code="internal_error", message="An unexpected error occurred.",
+                code="internal_error",
+                message="An unexpected error occurred.",
                 request_id=self._request_id,
             )
         await self._log(state, started, error is not None)
@@ -117,10 +131,16 @@ class AskService:
         citations: list[CitationOut] = []
         for citation in cited:
             chunk = chunk_by_citation[citation]
-            citations.append(CitationOut(
-                id=citation, chunk_id=chunk.chunk_id, document_id=chunk.document_id,
-                filename=chunk.filename, page=chunk.page, section=chunk.section,
-            ))
+            citations.append(
+                CitationOut(
+                    id=citation,
+                    chunk_id=chunk.chunk_id,
+                    document_id=chunk.document_id,
+                    filename=chunk.filename,
+                    page=chunk.page,
+                    section=chunk.section,
+                )
+            )
         return AskResponse(
             answer=state["answer"],
             refused=state.get("refused", False),

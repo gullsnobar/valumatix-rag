@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { X } from 'lucide-react'
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react'
+import { Button } from './ui/Button.tsx'
 
 function DrawerPanel({
   children, title, onClose, side, id, variant, footer,
@@ -72,7 +74,7 @@ function DrawerPanel({
       >
         <div className="drawer-header">
           <h2 id={titleId}>{title}</h2>
-          <button className="button secondary compact" type="button" ref={close} onClick={onClose}>Close</button>
+          <Button ref={close} variant="ghost" size="sm" icon={X} aria-label="Close" onClick={onClose} />
         </div>
         <div className="drawer-content">{children}</div>
         {footer && <div className="drawer-footer">{footer}</div>}

@@ -57,11 +57,13 @@ def hit_at_k(retrieved: Sequence[Chunk], item: GoldenItem, k: int) -> float | No
 
     if not item["answerable"]:
         return None
-    return float(any(
-        matches_source(chunk, source)
-        for chunk in retrieved[:k]
-        for source in item["expected_sources"]
-    ))
+    return float(
+        any(
+            matches_source(chunk, source)
+            for chunk in retrieved[:k]
+            for source in item["expected_sources"]
+        )
+    )
 
 
 def recall_at_k(retrieved: Sequence[Chunk], item: GoldenItem, k: int) -> float | None:
@@ -72,7 +74,9 @@ def recall_at_k(retrieved: Sequence[Chunk], item: GoldenItem, k: int) -> float |
     sources = item["expected_sources"]
     if not sources:
         return 0.0
-    covered = sum(any(matches_source(chunk, source) for chunk in retrieved[:k]) for source in sources)
+    covered = sum(
+        any(matches_source(chunk, source) for chunk in retrieved[:k]) for source in sources
+    )
     return covered / len(sources)
 
 

@@ -1,36 +1,26 @@
-import { useId, useState } from 'react'
-import type { ReactNode } from 'react'
-import { Search, Upload } from 'lucide-react'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { useState } from 'react'
+import { Upload } from 'lucide-react'
 import { useShell } from '../hooks/shell.ts'
 import { useDocuments } from '../hooks/useDocuments.ts'
 import { DeleteDocument } from './DeleteDocument.tsx'
-import { InlineError } from './Notice.tsx'
+import { PageActions } from './PageActions.tsx'
 import { SampleProgress, UploadRows, UploadZone } from './UploadZone.tsx'
+import { Badge } from './ui/Badge.tsx'
+import { Button } from './ui/Button.tsx'
+import { Card } from './ui/Card.tsx'
+import { EmptyState } from './ui/EmptyState.tsx'
+import { Input } from './ui/Input.tsx'
+import { SkeletonLine } from './ui/Skeleton.tsx'
+import { Tooltip } from './ui/Tooltip.tsx'
 
-const uploadDayFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
-const uploadTimeFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
-const uploadTitleFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'long' })
-const rowVariants = { visible: { opacity: 1 }, removed: { opacity: 0 } }
-const cellVariants = { visible: { height: 'auto' }, removed: { height: 0, overflow: 'clip' } }
-
-function DocumentCell({ className, children }: {
-  className?: string
-  children: ReactNode
-}) {
-  const reduced = useReducedMotion()
-  return <td className={className}>
-    <motion.div variants={cellVariants} transition={{ duration: reduced ? 0 : 0.18, ease: 'easeOut' }}>
-      <div className="table-cell-value">{children}</div>
-    </motion.div>
-  </td>
-}
+const uploadDay = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
+const uploadTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
+const uploadTitle = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'long' })
+const columns = 7
 
 function UploadedAt({ value }: { value: string }) {
   const date = new Date(value)
-  return <time dateTime={value} title={uploadTitleFormat.format(date)}>
-    {uploadDayFormat.format(date)}, {uploadTimeFormat.format(date)}
-  </time>
+  return <time dateTime={value} title={uploadTitle.format(date)}>{uploadDay.format(date)}, {uploadTime.format(date)}</time>
 }
 
 function fileSize(bytes: number): string {
@@ -40,14 +30,14 @@ function fileSize(bytes: number): string {
 }
 
 function Warnings({ warnings }: { warnings: string[] }) {
-  const id = useId()
   if (!warnings.length) return null
   const hidden = warnings.some((warning) => warning.toLowerCase().includes('hidden text'))
-  const label = hidden ? 'Hidden text detected' : warnings.length + (warnings.length === 1 ? ' warning' : ' warnings')
-  return <span className="warning-anchor" tabIndex={0} aria-describedby={id}>
-    <span className="warning-label">{label}</span>
-    <span className="warning-tooltip" role="tooltip" id={id}>{warnings.join('\n')}</span>
-  </span>
+  const label = hidden ? 'Hidden text' : warnings.length + (warnings.length === 1 ? ' warning' : ' warnings')
+  return (
+    <Tooltip content={warnings.join('\n')}>
+      {(describedBy) => <Badge tone="warning" tabIndex={0} aria-describedby={describedBy}>{label}</Badge>}
+    </Tooltip>
+  )
 }
 
 export function DocumentsPage() {
@@ -57,69 +47,72 @@ export function DocumentsPage() {
   const documents = query.data?.documents ?? []
   const term = search.trim().toLowerCase()
   const visible = documents.filter((document) => document.filename.toLowerCase().includes(term))
-  const reduced = useReducedMotion()
 
   return (
     <div className="page-container standard-page">
+      <PageActions>
+        <Button size="sm" loading={addingSamples} onClick={loadSamples}>Load samples</Button>
+        <Button size="sm" variant="primary" icon={Upload} onClick={pickFiles}>Upload</Button>
+      </PageActions>
       <div className="documents-toolbar">
         <label className="document-search">
-          <Search aria-hidden="true" />
           <span className="sr-only">Search documents</span>
-          <input className="input" type="search" placeholder="Search documents" value={search}
+          <Input type="search" placeholder="Search documents" value={search}
             onChange={(event) => setSearch(event.currentTarget.value)} />
         </label>
-        <div className="document-actions">
-          <button className="button secondary" type="button" disabled={addingSamples} onClick={loadSamples}>Load samples</button>
-          <button className="button primary" type="button" onClick={pickFiles}><Upload /> Upload</button>
-        </div>
+        {query.isSuccess && <p className="document-count tabular" aria-live="polite">
+          {term ? `${visible.length} of ${documents.length}` : documents.length} {documents.length === 1 ? 'document' : 'documents'}
+        </p>}
       </div>
       <UploadZone queue={uploads} compact={!query.isSuccess || documents.length > 0} />
       {addingSamples && <SampleProgress />}
       <UploadRows queue={uploads} />
-      {query.isError && <InlineError message="Could not load documents." retry={() => { void query.refetch() }} />}
-      {(query.isPending || query.isSuccess || documents.length > 0) && <div className="document-table-wrap">
-        <table className="document-table">
-          <caption className="sr-only">Uploaded documents</caption>
-          <thead><tr>
-            <th scope="col">Filename</th>
-            <th scope="col" className="table-type">Type</th>
-            <th scope="col" className="table-size table-number">Size</th>
-            <th scope="col" className="table-chunks table-number">Chunks</th>
-            <th scope="col" className="table-uploaded">Uploaded at</th>
-            <th scope="col" className="table-warnings">Warnings</th>
-            <th scope="col" className="table-actions"><span className="sr-only">Actions</span></th>
-          </tr></thead>
-          <tbody>
-            {query.isPending && Array.from({ length: 4 }, (_, index) => (
-              <tr key={index} className="table-skeleton">
-                <td colSpan={7}><span className="skeleton-bar" aria-hidden="true" />
-                  <span className="sr-only">Loading documents</span></td>
-              </tr>
-            ))}
-            <AnimatePresence key={term} initial={false}>
-              {visible.map((document) => <motion.tr key={document.id}
-                className="document-row" initial={false} animate="visible" exit="removed" variants={rowVariants}
-                transition={{ duration: reduced ? 0 : 0.18, ease: 'easeOut' }}>
-                <DocumentCell>
-                  <span className="table-filename" title={document.filename}>{document.filename}</span>
-                </DocumentCell>
-                <DocumentCell><span className="type-label">{document.file_type.toUpperCase()}</span></DocumentCell>
-                <DocumentCell className="table-number mono muted">{fileSize(document.size_bytes)}</DocumentCell>
-                <DocumentCell className="table-number mono">{document.num_chunks}</DocumentCell>
-                <DocumentCell className="table-uploaded mono muted"><UploadedAt value={document.created_at} /></DocumentCell>
-                <DocumentCell className="muted"><Warnings warnings={document.warnings} /></DocumentCell>
-                <DocumentCell className="table-actions"><DeleteDocument document={document} ownerId={ownerId} notify={notify} /></DocumentCell>
-              </motion.tr>)}
-            </AnimatePresence>
-            {query.isSuccess && visible.length === 0 && <tr className="empty-table">
-              <td colSpan={7}>
-                <h2>{documents.length ? 'No documents match your search' : 'No documents uploaded'}</h2>
-                {!documents.length && <p className="muted">Upload your own files or load the samples to get started.</p>}
-              </td>
-            </tr>}
-          </tbody>
-        </table>
-      </div>}
+      {query.isError
+        ? <EmptyState tone="error" title="Could not load documents."
+          actions={<Button size="sm" onClick={() => { void query.refetch() }}>Retry</Button>} />
+        : <Card className="table-card">
+          <table className="data-table">
+            <caption className="sr-only">Uploaded documents</caption>
+            <thead><tr>
+              <th scope="col">Filename</th>
+              <th scope="col" className="col-type">Type</th>
+              <th scope="col" className="col-size cell-number">Size</th>
+              <th scope="col" className="col-chunks cell-number">Chunks</th>
+              <th scope="col" className="col-uploaded">Uploaded</th>
+              <th scope="col" className="col-warnings">Warnings</th>
+              <th scope="col" className="col-actions"><span className="sr-only">Actions</span></th>
+            </tr></thead>
+            <tbody>
+              {query.isPending && Array.from({ length: 4 }, (_, index) => <tr key={index}>
+                <td colSpan={columns}><SkeletonLine width={index % 2 ? '60%' : '80%'} />
+                  {index === 0 && <span className="sr-only">Loading documents</span>}</td>
+              </tr>)}
+              {visible.map((document) => <tr key={document.id}>
+                <td>
+                  <p className="cell-filename" title={document.filename}>{document.filename}</p>
+                  {document.warnings.length > 0 && <div className="cell-warnings-inline"><Warnings warnings={document.warnings} /></div>}
+                </td>
+                <td className="col-type"><Badge>{document.file_type.toUpperCase()}</Badge></td>
+                <td className="cell-number muted">{fileSize(document.size_bytes)}</td>
+                <td className="cell-number">{document.num_chunks}</td>
+                <td className="col-uploaded muted"><UploadedAt value={document.created_at} /></td>
+                <td className="col-warnings"><Warnings warnings={document.warnings} /></td>
+                <td className="col-actions"><DeleteDocument document={document} ownerId={ownerId} notify={notify} /></td>
+              </tr>)}
+              {query.isSuccess && visible.length === 0 && <tr>
+                <td colSpan={columns}>
+                  {documents.length
+                    ? <EmptyState title="No documents match your search" description="Try a different part of the file name." />
+                    : <EmptyState title="No documents yet" description="Upload your own files or load the samples to get started."
+                      actions={<>
+                        <Button variant="primary" icon={Upload} onClick={pickFiles}>Upload</Button>
+                        <Button loading={addingSamples} onClick={loadSamples}>Load samples</Button>
+                      </>} />}
+                </td>
+              </tr>}
+            </tbody>
+          </table>
+        </Card>}
     </div>
   )
 }

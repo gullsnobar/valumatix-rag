@@ -116,9 +116,7 @@ def _normalize_text(text: str) -> str:
     return normalized.strip()
 
 
-def _extract_pdf(
-    data: bytes, filename: str
-) -> tuple[list[ExtractedSection], list[str]]:
+def _extract_pdf(data: bytes, filename: str) -> tuple[list[ExtractedSection], list[str]]:
     sections: list[ExtractedSection] = []
     with pymupdf.open(stream=data, filetype="pdf") as document:
         for page_index, page in enumerate(document):
@@ -154,9 +152,7 @@ def _clean_markdown_heading(heading: str) -> str:
     return heading.strip().strip("*_` ")
 
 
-def _extract_docx(
-    data: bytes, filename: str
-) -> tuple[list[ExtractedSection], list[str]]:
+def _extract_docx(data: bytes, filename: str) -> tuple[list[ExtractedSection], list[str]]:
     document = Document(io.BytesIO(data))
     warnings = _detect_hidden_docx_text(document, filename)
     sections: list[ExtractedSection] = []
@@ -209,18 +205,9 @@ def _docx_heading_level(paragraph: Paragraph) -> int | None:
 
 
 def _docx_table_to_markdown(table: Table) -> str:
-    rows = [
-        [_escape_markdown_cell(cell.text) for cell in row.cells]
-        for row in table.rows
-    ]
-    if not rows:
-        return ""
-    width = max(len(row) for row in rows)
-    padded_rows = [row + [""] * (width - len(row)) for row in rows]
-    header = f"| {' | '.join(padded_rows[0])} |"
-    separator = f"| {' | '.join(['---'] * width)} |"
-    body = [f"| {' | '.join(row)} |" for row in padded_rows[1:]]
-    return "\n".join([header, separator, *body])
+    return _rows_to_markdown_table(
+        [[_escape_markdown_cell(cell.text) for cell in row.cells] for row in table.rows]
+    )
 
 
 def _escape_markdown_cell(text: str) -> str:
@@ -257,9 +244,7 @@ def _iter_table_paragraphs(table: Table) -> Iterable[Paragraph]:
                 yield from _iter_table_paragraphs(nested_table)
 
 
-def _extract_pptx(
-    data: bytes, filename: str
-) -> tuple[list[ExtractedSection], list[str]]:
+def _extract_pptx(data: bytes, filename: str) -> tuple[list[ExtractedSection], list[str]]:
     del filename
     presentation = Presentation(io.BytesIO(data))
     sections: list[ExtractedSection] = []
@@ -312,9 +297,7 @@ def _rows_to_markdown_table(rows: list[list[str]]) -> str:
     )
 
 
-def _extract_markdown(
-    data: bytes, filename: str
-) -> tuple[list[ExtractedSection], list[str]]:
+def _extract_markdown(data: bytes, filename: str) -> tuple[list[ExtractedSection], list[str]]:
     del filename
     text = data.decode("utf-8", errors="replace")
     sections: list[ExtractedSection] = []
@@ -343,9 +326,7 @@ def _extract_markdown(
     return sections, []
 
 
-def _extract_text(
-    data: bytes, filename: str
-) -> tuple[list[ExtractedSection], list[str]]:
+def _extract_text(data: bytes, filename: str) -> tuple[list[ExtractedSection], list[str]]:
     del filename
     try:
         text = data.decode("utf-8")

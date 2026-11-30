@@ -80,9 +80,12 @@ def test_database_url_is_hidden_from_repr() -> None:
 async def test_serverless_engine_uses_null_pool() -> None:
     """Open a fresh connection per checkout on serverless hosts and pool locally."""
 
-    serverless = build_engine(_settings(
-        serverless=True, database_url=f"postgresql://user:secret@{_POOLER_HOST}/neondb?sslmode=require",
-    ))
+    serverless = build_engine(
+        _settings(
+            serverless=True,
+            database_url=f"postgresql://user:secret@{_POOLER_HOST}/neondb?sslmode=require",
+        )
+    )
     pooled = build_engine(_settings())
     try:
         assert isinstance(serverless.pool, NullPool)

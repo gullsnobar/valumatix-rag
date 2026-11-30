@@ -94,8 +94,12 @@ async def _check_corpus(state: State, config: RunnableConfig) -> State:
 async def _retrieve(state: State, config: RunnableConfig) -> State:
     deps = _dependencies(config)
     chunks = await retrieve(
-        deps["session"], state["owner_id"], state["question"], deps["embedder"],
-        deps["settings"], state.get("top_k"),
+        deps["session"],
+        state["owner_id"],
+        state["question"],
+        deps["embedder"],
+        deps["settings"],
+        state.get("top_k"),
     )
     return {"chunks": chunks}
 
@@ -117,7 +121,9 @@ async def _generate(state: State, config: RunnableConfig) -> State:
     messages = build_messages(state["question"], state["chunks"])
     if state.get("stream"):
         writer = get_stream_writer()
-        async with aclosing(chat.stream(messages, settings.llm_max_tokens, settings.llm_temperature)) as output:
+        async with aclosing(
+            chat.stream(messages, settings.llm_max_tokens, settings.llm_temperature)
+        ) as output:
             async for delta in output:
                 writer({"type": "token", "text": delta})
             result = output.result

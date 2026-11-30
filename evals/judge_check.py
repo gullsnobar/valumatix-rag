@@ -11,22 +11,29 @@ RESULTS_DIR = Path(__file__).resolve().parent / "results"
 REVIEW_PATH = RESULTS_DIR / "judge_review.csv"
 AGREEMENT_PATH = RESULTS_DIR / "judge_agreement.json"
 _REVIEW_COLUMNS = (
-    "id", "question", "reference_answer", "system_answer", "judge_correctness",
-    "judge_reason", "human_correctness",
+    "id",
+    "question",
+    "reference_answer",
+    "system_answer",
+    "judge_correctness",
+    "judge_reason",
+    "human_correctness",
 )
 _REVIEW_SIZE = 12
 
 
 def _select_review_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     eligible = [
-        item for item in items
-        if item.get("outcome") == "answered"
-        and item.get("correctness", {}).get("score") in (0, 1)
+        item
+        for item in items
+        if item.get("outcome") == "answered" and item.get("correctness", {}).get("score") in (0, 1)
     ]
     selected = [
         item
         for score in (1, 0)
-        for item in [row for row in eligible if row["correctness"]["score"] == score][:_REVIEW_SIZE // 2]
+        for item in [row for row in eligible if row["correctness"]["score"] == score][
+            : _REVIEW_SIZE // 2
+        ]
     ]
     selected_ids = {item["id"] for item in selected}
     selected.extend(item for item in eligible if item["id"] not in selected_ids)
@@ -46,13 +53,17 @@ def export_review() -> int:
         writer.writeheader()
         for item in selected:
             rating = item["correctness"]
-            writer.writerow({
-                "id": item["id"], "question": item["question"],
-                "reference_answer": item["reference_answer"],
-                "system_answer": item["answer"],
-                "judge_correctness": rating["score"], "judge_reason": rating["reason"],
-                "human_correctness": "",
-            })
+            writer.writerow(
+                {
+                    "id": item["id"],
+                    "question": item["question"],
+                    "reference_answer": item["reference_answer"],
+                    "system_answer": item["answer"],
+                    "judge_correctness": rating["score"],
+                    "judge_reason": rating["reason"],
+                    "human_correctness": "",
+                }
+            )
     return len(selected)
 
 
@@ -106,7 +117,10 @@ def main() -> None:
         else:
             result = score_review()
             kappa = result["cohens_kappa"]
-            print(f"Agreement: {result['agreement_rate']:.1%} ({result['labeled_items']} labeled items)")
+            print(
+                f"Agreement: {result['agreement_rate']:.1%} "
+                f"({result['labeled_items']} labeled items)"
+            )
             print("Cohen's kappa:", f"{kappa:.4f}" if kappa is not None else "undefined")
             print(f"Saved {AGREEMENT_PATH}")
     except (ValueError, OSError, KeyError) as exc:

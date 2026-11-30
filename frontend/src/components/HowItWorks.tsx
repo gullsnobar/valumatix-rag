@@ -1,6 +1,6 @@
-import { ExternalLink } from 'lucide-react'
 import { API_DOCS_URL } from '../api/client.ts'
 import { exampleQuestions } from '../questions.ts'
+import { Button } from './ui/Button.tsx'
 
 export function HowItWorks({ chooseQuestion }: { chooseQuestion: (question: string) => void }) {
   return <div className="guide-content">
@@ -29,18 +29,15 @@ export function HowItWorks({ chooseQuestion }: { chooseQuestion: (question: stri
       <h3>What you can try</h3>
       <p>Load the sample documents and pick a question to fill the composer. The France question is there to try a refusal.</p>
       <ul className="guide-questions">
-        {[...exampleQuestions, 'What is the capital of France?'].map((question) =>
-          <li key={question}><button type="button" className="button ghost" onClick={() => chooseQuestion(question)}>
-            {question}
-          </button></li>)}
+        {[...exampleQuestions, 'What is the capital of France?'].map((question) => <li key={question}>
+          <Button variant="ghost" className="suggestion" onClick={() => chooseQuestion(question)}>{question}</Button>
+        </li>)}
       </ul>
     </section>
     <section>
       <h3>For developers</h3>
       <p>React and FastAPI run the app, with LangGraph, PostgreSQL and pgvector, Ollama or Jina embeddings, and Groq for answers.</p>
-      <a href={API_DOCS_URL} target="_blank" rel="noopener noreferrer" className="guide-link text-link">
-        API documentation <ExternalLink aria-hidden="true" />
-      </a>
+      <p><a href={API_DOCS_URL} target="_blank" rel="noopener noreferrer" className="text-link">API documentation</a></p>
     </section>
   </div>
 }

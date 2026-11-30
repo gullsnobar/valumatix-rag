@@ -1,16 +1,30 @@
+# Secrets and local configuration
 .env
 .env.local
 .env.*.local
 .vercel/
+
+# Python
 .venv/
 __pycache__/
 *.pyc
-.ipynb_checkpoints/
 .pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Frontend
 node_modules/
 frontend/dist/
+frontend/.vite/
+
+# Evaluation working files
 evals/results/*.tmp
-.DS_Store
+evals/results/cache.json
+
+# Local data and scratch work
 private_corpus/
 scratch/
-frontend/.vite/
+
+# Logs and OS files
+*.log
+.DS_Store

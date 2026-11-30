@@ -13,8 +13,14 @@ from app.retrieval import RetrievedChunk, reciprocal_rank_fusion
 
 def _chunk(number: int, similarity: float) -> RetrievedChunk:
     return RetrievedChunk(
-        UUID(int=number), UUID(int=100), "policy.pdf", 1, "Leave", number,
-        "Annual leave", similarity,
+        UUID(int=number),
+        UUID(int=100),
+        "policy.pdf",
+        1,
+        "Leave",
+        number,
+        "Annual leave",
+        similarity,
     )
 
 
@@ -25,7 +31,11 @@ def test_reciprocal_rank_fusion() -> None:
     fused = reciprocal_rank_fusion(
         [first, shared], [replace(shared, similarity=0.1), keyword_only], 60
     )
-    assert [item.chunk_id for item in fused] == [shared.chunk_id, first.chunk_id, keyword_only.chunk_id]
+    assert [item.chunk_id for item in fused] == [
+        shared.chunk_id,
+        first.chunk_id,
+        keyword_only.chunk_id,
+    ]
     assert [item.rrf_score for item in fused] == pytest.approx([1 / 61 + 1 / 62, 1 / 61, 1 / 62])
     assert [item.similarity for item in fused] == [0.7, 0.8, 0.6]
     assert [item.keyword_rank for item in fused] == [1, None, 2]
@@ -58,5 +68,6 @@ async def test_retrieval_assigns_ordered_citation_ids(monkeypatch: pytest.Monkey
     settings = get_settings().model_copy(update={"retrieval_mode": "hybrid"})
     chunks = await retrieval.retrieve(Session(), "test", "How much leave?", Embedder(), settings, 2)
     assert [(item.citation_id, item.chunk_id) for item in chunks] == [
-        ("C1", shared.chunk_id), ("C2", first.chunk_id)
+        ("C1", shared.chunk_id),
+        ("C2", first.chunk_id),
     ]

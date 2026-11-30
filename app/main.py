@@ -3,7 +3,7 @@
 import logging
 import traceback
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, AsyncExitStack
+from contextlib import AsyncExitStack, asynccontextmanager
 from http import HTTPStatus
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -27,10 +27,29 @@ from app.health import check_health
 from app.ingestion.pipeline import ingest_document, ingest_sample_documents
 from app.llm_client import ChatClient, EmbeddingClient, get_chat_client, get_embedding_client
 from app.logging_config import RequestIdMiddleware, configure_logging
-from app.repository import compute_metrics, delete_document, get_document, list_documents, list_recent_metrics
+from app.repository import (
+    compute_metrics,
+    delete_document,
+    get_document,
+    list_documents,
+    list_recent_metrics,
+)
 from app.schemas import (
-    AskRequest, AskResponse, AuthResponse, DocumentListOut, DocumentOut, ErrorBody, ErrorResponse,
-    HealthOut, LoginRequest, MetricsOut, RecentMetricOut, SampleDocumentsOut, SignupRequest, UserOut,
+    AskRequest,
+    AskResponse,
+    AuthResponse,
+    DocumentListOut,
+    DocumentOut,
+    ErrorBody,
+    ErrorResponse,
+    HealthOut,
+    LimitsOut,
+    LoginRequest,
+    MetricsOut,
+    RecentMetricOut,
+    SampleDocumentsOut,
+    SignupRequest,
+    UserOut,
 )
 
 logger = logging.getLogger(__name__)
@@ -61,7 +80,19 @@ app = FastAPI(
     description="Question answering over company policy documents, with cited sources.",
     lifespan=lifespan,
 )
-limiter = Limiter(key_func=get_remote_address)
+
+
+def client_address(request: Request) -> str:
+    """Identify the caller for rate limits, using the proxy's client header when trusted."""
+
+    if get_settings().trust_forwarded_for:
+        forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        if forwarded:
+            return forwarded
+    return get_remote_address(request)
+
+
+limiter = Limiter(key_func=client_address)
 app.state.limiter = limiter
 _ask_limit = limiter.shared_limit(lambda: get_settings().rate_limit_ask, scope="ask")
 
@@ -97,7 +128,9 @@ async def validation_error(request: Request, exc: RequestValidationError) -> JSO
 async def rate_limited(request: Request, exc: RateLimitExceeded) -> JSONResponse:
     """Return the standard error envelope when the request limit is exceeded."""
 
-    return _error_response(request, 429, "rate_limited", "Too many requests. Please try again later.")
+    return _error_response(
+        request, 429, "rate_limited", "Too many requests. Please try again later."
+    )
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -167,8 +200,12 @@ _ASK_RESPONSES = {
 
 
 def get_ask_service(
-    request: Request, session: Session, embedder: Embedder, chat: Chat,
-    settings: ServiceSettings, owner_id: Owner,
+    request: Request,
+    session: Session,
+    embedder: Embedder,
+    chat: Chat,
+    settings: ServiceSettings,
+    owner_id: Owner,
 ) -> AskService:
     """Assemble request-scoped dependencies for both ask routes."""
 
@@ -187,9 +224,11 @@ Asking = Annotated[AskService, Depends(get_ask_service)]
     responses={
         **_COMMON_RESPONSES,
         409: {"model": ErrorResponse, "description": "The email is already registered."},
+        429: _RATE_LIMIT,
     },
 )
-async def signup(credentials: SignupRequest, session: Session) -> AuthResponse:
+@limiter.limit(lambda: get_settings().rate_limit_signup)
+async def signup(request: Request, credentials: SignupRequest, session: Session) -> AuthResponse:
     """Create an account and return its session credentials."""
 
     return await register_user(session, credentials)
@@ -253,7 +292,9 @@ async def upload_document(
     """Read a bounded multipart upload and pass it to the ingestion pipeline."""
 
     data = await file.read(settings.max_upload_bytes + 1)
-    document = await ingest_document(data, file.filename or "", owner_id, session, embedder, settings)
+    document = await ingest_document(
+        data, file.filename or "", owner_id, session, embedder, settings
+    )
     return DocumentOut.model_validate(document)
 
 
@@ -266,10 +307,15 @@ async def upload_document(
         "Files are processed sequentially. Existing duplicates are counted and skipped, "
         "and each rejected file is returned with its reason."
     ),
-    responses=_DOCUMENT_RESPONSES,
+    responses={**_DOCUMENT_RESPONSES, 429: _RATE_LIMIT},
 )
+@limiter.limit(lambda: get_settings().rate_limit_samples)
 async def add_samples(
-    owner_id: Owner, session: Session, embedder: Embedder, settings: ServiceSettings,
+    request: Request,
+    owner_id: Owner,
+    session: Session,
+    embedder: Embedder,
+    settings: ServiceSettings,
 ) -> SampleDocumentsOut:
     """Load the sample corpus for the authenticated owner."""
 
@@ -336,7 +382,10 @@ async def remove_document(document_id: UUID, owner_id: Owner, session: Session) 
     },
 )
 async def health(
-    response: Response, session: Session, embedder: Embedder, settings: ServiceSettings,
+    response: Response,
+    session: Session,
+    embedder: Embedder,
+    settings: ServiceSettings,
 ) -> HealthOut:
     """Report current dependency health and signal service unavailability."""
 
@@ -344,6 +393,18 @@ async def health(
     if report.status == "unavailable":
         response.status_code = 503
     return report
+
+
+@app.get(
+    "/limits",
+    tags=["system"],
+    summary="Get client limits",
+    description="Return limits that clients should check before sending a request.",
+)
+async def limits(settings: ServiceSettings) -> LimitsOut:
+    """Expose the upload size limit so the web client can reject large files early."""
+
+    return LimitsOut(max_upload_mb=settings.max_upload_mb)
 
 
 @app.post(
@@ -406,7 +467,9 @@ async def metrics(session: Session, owner_id: Owner) -> MetricsOut:
     responses=_DOCUMENT_RESPONSES,
 )
 async def recent_metrics(
-    session: Session, owner_id: Owner, limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    session: Session,
+    owner_id: Owner,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[RecentMetricOut]:
     """Return a limited list of telemetry records for the authenticated owner."""
 

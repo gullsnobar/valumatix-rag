@@ -9,6 +9,8 @@ scratch/
 plans/
 .venv/
 *.ipynb
+# Ruff configuration. Vercel would read a pyproject.toml as the dependency manifest.
+pyproject.toml
 
 # Never upload local secrets or caches from a CLI deployment.
 .env
