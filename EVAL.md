@@ -163,9 +163,44 @@ The twelve `ungrounded` refusals fell to zero in the improved run. The only chan
 - For multi-document questions, check that the draft addresses each supported source before returning it. `q29` had both pieces of evidence available.
 - Add more Urdu cases and test bilingual query expansion on versioned policies. The three-item slice includes one stale-source answer.
 
+# Embedding Model Comparison
+
+Production embeds with `jina-embeddings-v3` through the Jina API, because Ollama cannot run on Vercel (see [DEPLOYMENT.md](DEPLOYMENT.md)). A retrieval-only run repeated the configuration comparison with `EMBED_PROVIDER=jina` on the same 33 answerable questions, corpus, and chunking, at 1024 dimensions. Jina embedded passages with its `retrieval.passage` task and questions with `retrieval.query`. The `bge-m3` rows come from [latest_summary.json](evals/results/latest_summary.json), and the Jina rows from [latest_summary_jina.json](evals/results/latest_summary_jina.json) and its [full run](evals/results/retrieval_jina_20261130_075128_318880Z.json).
+
+| Configuration | Embedding model | Hit@1 | Hit@4 | Recall@4 | Recall@8 | MRR |
+|---|---|---:|---:|---:|---:|---:|
+| fixed+dense | `bge-m3` | 0.8485 | 0.9091 | 0.8939 | 1.0000 | 0.8854 |
+| fixed+dense | `jina-embeddings-v3` | 0.7273 | 0.8788 | 0.8788 | 1.0000 | 0.8124 |
+| fixed+hybrid | `bge-m3` | 0.8788 | 0.9091 | 0.9091 | 1.0000 | 0.9005 |
+| fixed+hybrid | `jina-embeddings-v3` | 0.8485 | 0.9697 | 0.9545 | 1.0000 | 0.9101 |
+| structure+dense | `bge-m3` | 0.8485 | 0.9091 | 0.8939 | 1.0000 | 0.8902 |
+| structure+dense | `jina-embeddings-v3` | 0.7273 | 0.9697 | 0.9545 | 1.0000 | 0.8225 |
+| structure+hybrid | `bge-m3` | 0.8485 | 0.9091 | 0.9091 | 1.0000 | 0.8952 |
+| structure+hybrid | `jina-embeddings-v3` | 0.8182 | 1.0000 | 1.0000 | 1.0000 | 0.8864 |
+
+With hybrid search, Jina finds the expected sources in the top four more often (Recall@4 up to 1.0000) and edges out `bge-m3` on fixed+hybrid MRR, but it ranks the right passage first less often and is clearly weaker dense-only (MRR 0.81–0.82 against 0.89).
+Its cosine scores also run lower (median best top-4 similarity 0.47 against 0.62), so the local 0.45 gate would refuse 14 of 33 answerable questions under structure+hybrid; production sets `MIN_SIMILARITY=0.314` (see below).
+
+## Relevance Threshold for Jina
+
+The relevance gate refuses a question when the best top-4 similarity is below `MIN_SIMILARITY`. The retrieval-only run above scores answerable questions only, so a second retrieval run with Jina indexed the corpus again and retrieved four passages for all 40 golden items in both hybrid configurations.
+
+| Item | structure+hybrid | fixed+hybrid |
+|---|---:|---:|
+| u01 | 0.5999 | 0.6451 |
+| u02 | 0.3117 | 0.3217 |
+| u03 | 0.0299 | 0.0130 |
+| u04 | 0.5794 | 0.5815 |
+| u05 | 0.5957 | 0.5853 |
+| u06 | 0.3835 | 0.3603 |
+| u07 | 0.3765 | 0.4449 |
+| Lowest answerable (of 33) | 0.3165 (`m02`) | 0.2913 (`q26`) |
+
+Six of the seven unanswerable items score at or above 0.30 under structure+hybrid, the production default. A threshold that passes all 33 answerable items must stay at or below 0.3165. Anything above 0.3117 also refuses `u02` along with `u03`, so production uses the midpoint, `MIN_SIMILARITY=0.314`. The margin is small, about 0.0025 on each side. `u01`, `u04`, and `u05` score above the answerable median, so no threshold separates them. They rely on the model's `NOT_IN_DOCUMENTS` reply and citation validation, as most unanswerable items already did with `bge-m3`. The value assumes `CHUNK_STRATEGY=structure`: under fixed+hybrid, 0.314 would also refuse `q26`.
+
 # How to Reproduce
 
-From the repository root, activate the project’s Python 3.12 environment, start PostgreSQL, and ensure Ollama is running with `bge-m3`. Set `GROQ_API_KEY` in `.env`.
+From the repository root, activate the project’s Python 3.12 environment, start PostgreSQL, and ensure Ollama is running with `bge-m3`. Set `GROQ_API_KEY` in `.env`. To repeat the Jina comparison, also set `JINA_API_KEY` and run `$env:EMBED_PROVIDER = 'jina'; python -m evals.run --retrieval-only`. That run writes `latest_summary_jina.json` and leaves the `bge-m3` files unchanged.
 
 ```powershell
 docker compose up -d
