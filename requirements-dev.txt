@@ -7,6 +7,7 @@ pytest-asyncio==1.5.0
 uvicorn[standard]==0.54.0
 
 # Pinned dependencies of the development tools above.
+appnope==1.0.0; platform_system == "Darwin"
 argon2-cffi==25.1.0
 argon2-cffi-bindings==26.2.0
 arrow==1.4.0
@@ -18,7 +19,7 @@ beautifulsoup4==4.15.0
 bleach==6.4.0
 cffi==2.1.1
 click==8.5.1
-colorama==0.4.6
+colorama==0.4.6; sys_platform == "win32"
 comm==0.2.3
 debugpy==1.8.22
 defusedxml==0.7.1
@@ -60,16 +61,18 @@ notebook==7.6.5
 notebook_shim==0.2.4
 pandocfilters==1.5.1
 parso==0.8.7
+pexpect==4.9.0; sys_platform != "win32" and sys_platform != "emscripten"
 platformdirs==4.14.8
 pluggy==1.7.0
 prometheus_client==0.26.0
 prompt_toolkit==3.0.53
+ptyprocess==0.7.0; os_name != "nt"
 pure_eval==0.2.4
 pycparser==3.12
 Pygments==2.21.0
 python-dateutil==4.0.0
 python-json-logger==4.2.0
-pywinpty==3.1.2
+pywinpty==3.1.2; os_name == "nt"
 pyzmq==27.3.0
 referencing==0.37.0
 rfc3339-validator==0.1.4
