@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { RetrievedChunkOut } from '../api/types.ts'
+import handbookPhoto from '../assets/policy-handbook.jpg'
 import { AnswerText } from './Answer.tsx'
 import { Brand } from './Brand.tsx'
 import { SourceRow } from './Sources.tsx'
@@ -40,6 +41,8 @@ export function AuthLayout({ children }: { children: ReactNode }) {
       <aside className="auth-aside" aria-label="About PolicyDesk RAG">
         <Brand />
         <div className="auth-story">
+          <img className="auth-photo" src={handbookPhoto} width={1536} height={1024}
+            alt="A magnifying glass over a highlighted passage in an open handbook." />
           <div>
             <h2 className="auth-headline">{headline}</h2>
             <p className="auth-supporting">{supportingLine}</p>

@@ -54,12 +54,12 @@ flowchart LR
     api -->|"Uploads"| ingest["Extract, chunk, embed"]
     ingest -->|"Embed chunks"| embed["Ollama · bge-m3"]
     ingest -->|"Write document and chunks"| db["PostgreSQL · pgvector + full-text index"]
-    api -->|Questions| graph["LangGraph"]
+    api -->|"Questions"| workflow["LangGraph"]
     api -->|"Accounts, documents, metrics"| db
-    graph -->|"Embed question"| embed
-    graph -->|"Retrieve owned passages"| db
-    graph -->|"Guard and generate"| groq["Groq · Prompt Guard + gpt-oss-20b"]
-    graph -.->|"Generation fallback"| ollama["Ollama · qwen2.5:3b"]
+    workflow -->|"Embed question"| embed
+    workflow -->|"Retrieve owned passages"| db
+    workflow -->|"Guard and generate"| groq["Groq · Prompt Guard + gpt-oss-20b"]
+    workflow -.->|"Generation fallback"| ollama["Ollama · qwen2.5:3b"]
 ```
 
 See [DESIGN.md](DESIGN.md) for the upload and question flows and the reasons behind the defaults.
