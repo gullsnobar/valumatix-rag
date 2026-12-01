@@ -222,7 +222,7 @@ ruff format --check app evals tests index.py
 python -m pytest -q
 ```
 
-The current suite passed **159 cases**, including 117 unit cases and 42 API cases. GitHub Actions runs ruff, the suite, and the frontend lint and build on every push. It covers extraction, chunking, retrieval, guardrails, evaluation metrics, uploads and sample loading, cascading deletes, JWT and ownership, SSE, rate limits, fallback providers, Jina embeddings, Neon URL handling, CORS, and telemetry. API tests use real PostgreSQL with fake embedding and generation clients, so they avoid live model calls.
+The current suite passed **160 cases**, including 118 unit cases and 42 API cases. GitHub Actions runs ruff, the suite, and the frontend lint and build on every push. It covers extraction, chunking, retrieval, guardrails, evaluation metrics, uploads and sample loading, cascading deletes, JWT and ownership, SSE, rate limits, fallback providers, Jina embeddings, Neon URL handling, CORS, and telemetry. API tests use real PostgreSQL with fake embedding and generation clients, so they avoid live model calls.
 
 Run `npm run lint` and `npm run build` from `frontend/` for the web client.
 

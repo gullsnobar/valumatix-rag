@@ -102,7 +102,7 @@ Health checks never call Jina, so they do not use your tokens. Tokens are used w
       For a region that is not listed, choose the Vercel region in the same city or the nearest one.
    3. Save, then go to **Deployments**, open the menu (**⋯**) on the latest deployment, and choose **Redeploy**. The region applies to new deployments only.
 
-8. Check the backend. Your address is shown on the project page, for example `https://policydesk-api.vercel.app`.
+8. Check the backend. Use the production address listed under **Domains** on the project page, for example `https://policydesk-api.vercel.app`. Each deployment also gets a longer address such as `https://policydesk-api-abc123-yourname.vercel.app`; Vercel puts those behind a login, so do not use them for the frontend. Opening the production address itself redirects to the API documentation.
    - Open `https://<backend>.vercel.app/health`. The expected response is:
 
      ```json
@@ -123,11 +123,11 @@ Health checks never call Jina, so they do not use your tokens. Tokens are used w
 
    | Name | Value |
    | --- | --- |
-   | `VITE_API_URL` | The backend address from step c, for example `https://policydesk-api.vercel.app`, without a trailing path |
+   | `VITE_API_URL` | The backend's production address from step c, for example `https://policydesk-api.vercel.app`, without a trailing path |
 
    The address is compiled into the site at build time. If it is missing, the build stops with `Set VITE_API_URL to the backend URL…`.
 
-4. Click **Deploy**. When it finishes, copy the frontend address, for example `https://policydesk.vercel.app`.
+4. Click **Deploy**. When it finishes, copy the frontend's production address under **Domains**, for example `https://policydesk.vercel.app`.
 5. Allow the frontend to call the backend:
    1. Open the **backend** project → **Settings → Environment Variables**.
    2. Change `CORS_ORIGINS` to the frontend address, for example `https://policydesk.vercel.app`. Write only the scheme and host, with no path. To keep local development working against this backend too, add both, separated by a comma: `https://policydesk.vercel.app,http://localhost:5173`.
@@ -149,7 +149,9 @@ The answer cites its sources. Click a citation to see the passage it came from.
 
 **Do not import your local `.env` into Vercel.** It points `DATABASE_URL` at your Docker database on `localhost`, which a Vercel function cannot reach, and it selects Ollama, which cannot run there. Enter the values from step c instead.
 
-**"This page is unavailable" or `500 FUNCTION_INVOCATION_FAILED`.** The function crashed before it could answer. In older versions this happened when the database was unreachable at startup; the logs then show `ConnectionRefusedError` and `cannot import name 'vc_handler'`. The second error only follows the first. Current versions stay up and return 503 instead, so check the `Configuration problem:` lines and `/health`. Opening the backend address itself (`/`) shows a 404 message by design. The API lives at `/health` and `/docs`, and the web app is the separate frontend project.
+**"This page is unavailable" or `500 FUNCTION_INVOCATION_FAILED`.** The function crashed before it could answer. In older versions this happened when the database was unreachable at startup; the logs then show `ConnectionRefusedError` and `cannot import name 'vc_handler'`. The second error only follows the first. Current versions stay up and return 503 instead, so check the `Configuration problem:` lines and `/health`. The web app is the separate frontend project; the backend address itself redirects to `/docs`.
+
+**A login page or "Protected by Vercel Authentication" instead of the API.** You opened a deployment-specific address (`…-yourname.vercel.app`). Use the production address under **Domains** in the browser, in `VITE_API_URL`, and in `CORS_ORIGINS`.
 
 **CORS error in the browser console** (`blocked by CORS policy`). The frontend's exact address is missing from the backend's `CORS_ORIGINS`.
 
