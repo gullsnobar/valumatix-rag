@@ -31,10 +31,16 @@ export function isErrorResponse(value: unknown): value is ErrorResponse {
   return typeof code === 'string' && typeof message === 'string' && typeof request_id === 'string'
 }
 
+// Plain-language messages for limits. Other codes keep the server's message, which already
+// explains the problem (for example the document or daily question limit and its number).
+const friendlyMessages: Readonly<Record<string, string>> = {
+  rate_limited: 'Too many requests right now. Please wait a moment and try again.',
+}
+
 export function errorFromPayload(status: number, payload: unknown, requestId: string | null): ApiError {
   if (isErrorResponse(payload)) {
     const { code, message, request_id } = payload.error
-    return new ApiError(status, code, message, request_id || requestId)
+    return new ApiError(status, code, friendlyMessages[code] ?? message, request_id || requestId)
   }
   return new ApiError(status, 'http_error', `The request failed (HTTP ${status}).`, requestId)
 }

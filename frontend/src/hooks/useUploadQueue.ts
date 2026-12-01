@@ -22,13 +22,14 @@ interface Task {
 
 function uploadError(error: unknown): { error: string; requestId?: string | null } {
   if (!(error instanceof ApiError)) return { error: 'Upload failed. Please try again.' }
-  const messages: Record<number, string> = {
-    409: 'Already uploaded.',
-    415: 'Unsupported file type.',
+  // A 409 is either a duplicate or the document limit, so messages are chosen by error code.
+  const messages: Record<string, string> = {
+    duplicate_document: 'Already uploaded.',
+    unsupported_file_type: 'Unsupported file type.',
   }
   return {
     error: error.status
-      ? `${error.status} · ${messages[error.status] ?? error.message}`
+      ? `${error.status} · ${messages[error.code] ?? error.message}`
       : error.message,
     requestId: error.requestId,
   }

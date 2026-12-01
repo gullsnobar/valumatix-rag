@@ -19,7 +19,7 @@ const domainLabel = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
 const emailAddress = new RegExp(`^${emailAtom}(?:\\.${emailAtom})*@(?:${domainLabel}\\.)+${domainLabel}$`, 'i')
 const authErrors: Record<string, string> = {
   invalid_credentials: 'Email or password is incorrect.',
-  rate_limited: 'Too many attempts. Try again in a minute.',
+  rate_limited: 'Too many attempts from this network. Please wait a while and try again.',
   email_taken: 'An account with this email already exists.',
 }
 
@@ -30,6 +30,7 @@ function validate(signup: boolean, { email, password, confirmation }: AuthFields
     errors.email = 'Enter a valid email address.'
   }
   if (!password) errors.password = 'Enter your password.'
+  else if (password.length > 128) errors.password = 'Use at most 128 characters.'
   else if (signup && Array.from(password).length < 8) errors.password = 'Use at least 8 characters.'
   else if (signup && new TextEncoder().encode(password).length > 72) errors.password = 'Use at most 72 UTF-8 bytes.'
   if (signup && !confirmation) errors.confirmation = 'Confirm your password.'

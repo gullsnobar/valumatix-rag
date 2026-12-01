@@ -5,6 +5,7 @@ import type { AskRequest, AskResponse, AskStreamEvent } from './types.ts'
 const errorStatuses: Readonly<Record<string, number>> = {
   service_unavailable: 503,
   rate_limited: 429,
+  daily_limit_reached: 429,
   unauthorized: 401,
   validation_error: 422,
 }
