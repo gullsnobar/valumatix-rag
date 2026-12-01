@@ -12,7 +12,17 @@
   background: var(--rail);
   color: var(--rail-text);
 }
-.auth-story { display: grid; gap: 28px; width: 100%; max-width: 520px; margin-inline: auto; }
+.auth-story { display: grid; gap: 24px; width: 100%; max-width: 520px; margin-inline: auto; }
+.auth-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(34svh, 320px);
+  border-radius: var(--radius-card);
+  background: var(--rail-active);
+  object-fit: cover;
+  object-position: center 45%;
+}
 .auth-headline { font-size: 24px; line-height: 1.25; text-wrap: balance; }
 .auth-supporting { margin-top: 8px; color: var(--rail-muted); font-size: 16px; }
 .auth-preview { display: grid; gap: 14px; color: var(--text); }
@@ -213,6 +223,10 @@ button.source-header:hover { background: var(--surface-2); }
   .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .stat:nth-child(n + 4) { border-top: 1px solid var(--border); }
   .stat:nth-child(4) { border-inline-start: 0; }
+}
+/* Keep the photo on shorter screens and drop the example answer instead. */
+@media (height < 820px) {
+  .auth-preview { display: none; }
 }
 @media (width < 900px) {
   .auth-screen { grid-template-columns: 1fr; }
