@@ -36,6 +36,9 @@
   --rail: light-dark(#10291f, #08100c);
   --rail-hover: light-dark(#173628, #0f1c16);
   --rail-active: light-dark(#1e4434, #15281f);
+  /* The top bar and the frame around the content: one step lighter than the rail. */
+  --topbar: light-dark(#1b3f30, #111f19);
+  --topbar-hover: light-dark(#255140, #1a2e25);
   --rail-text: #f1ece3;
   --rail-muted: light-dark(#9fb0a6, #8a9a90);
   --rail-focus: #7cc3a0;
@@ -341,27 +344,27 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 .rail-collapsed .rail-health { padding-inline: 0; }
 
 /* The rail colour wraps the content panel on the left and top, like a frame. */
-.workspace { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; height: 100%; overflow: hidden; background: var(--rail); }
+.workspace { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; height: 100%; overflow: hidden; background: var(--topbar); }
 .page-container { width: 100%; max-width: var(--content-width); margin-inline: auto; padding-inline: 32px; }
-.top-bar { --focus-ring: var(--rail-focus); position: relative; z-index: 10; flex: none; height: var(--bar-height); background: var(--rail); color: var(--rail-text); }
+.top-bar { --focus-ring: var(--rail-focus); position: relative; z-index: 10; flex: none; height: var(--bar-height); background: var(--topbar); color: var(--rail-text); }
 .top-bar-inner { display: flex; align-items: center; gap: 12px; height: 100%; }
 .top-bar-heading { min-width: 0; }
 .top-bar-heading h1, .top-bar-heading p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top-bar-heading p { color: var(--rail-muted); font-size: 13px; }
 .top-bar .btn-ghost { color: var(--rail-muted); }
-.top-bar .btn-ghost:hover:not(:disabled) { background: var(--rail-hover); color: var(--rail-text); }
+.top-bar .btn-ghost:hover:not(:disabled) { background: var(--topbar-hover); color: var(--rail-text); }
 .top-bar .btn-secondary { border-color: color-mix(in srgb, var(--rail-muted) 55%, transparent); background: transparent; color: var(--rail-text); }
-.top-bar .btn-secondary:hover:not(:disabled) { background: var(--rail-hover); }
+.top-bar .btn-secondary:hover:not(:disabled) { background: var(--topbar-hover); }
 /* The brand green is too dark to read on the rail, so primary actions use its light tint here. */
 .top-bar .btn-primary { background: var(--rail-focus); color: #0c120f; }
 .top-bar .btn-primary:hover:not(:disabled) { background: #95d2b3; }
-.top-bar .badge { background: var(--rail-active); color: var(--rail-text); }
-.top-bar .avatar { background: var(--rail-active); color: var(--rail-text); }
-.top-bar .profile-trigger:hover .avatar, .top-bar .profile-trigger[aria-expanded="true"] .avatar { background: var(--rail-hover); box-shadow: 0 0 0 1px var(--rail-muted); }
+.top-bar .badge { background: var(--topbar-hover); color: var(--rail-text); }
+.top-bar .avatar { background: var(--topbar-hover); color: var(--rail-text); }
+.top-bar .profile-trigger:hover .avatar, .top-bar .profile-trigger[aria-expanded="true"] .avatar { box-shadow: 0 0 0 1px var(--rail-muted); }
 .top-bar-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
 .page-actions { display: flex; align-items: center; gap: 8px; }
 .page-actions:empty { display: none; }
-.top-bar-divider { width: 1px; height: 20px; background: var(--rail-active); }
+.top-bar-divider { width: 1px; height: 20px; background: var(--topbar-hover); }
 .page-actions:empty + .top-bar-divider { display: none; }
 .app-content {
   flex: 1;
