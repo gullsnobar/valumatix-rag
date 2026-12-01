@@ -313,7 +313,7 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 .rail-preferences { margin-top: auto; padding-block: 16px 8px; }
 .theme-setting { min-width: 0; }
 .theme-setting legend { margin-bottom: 6px; padding-inline: 10px; color: var(--rail-muted); font-size: 12px; font-weight: 500; }
-.theme-segments { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 2px; border: 1px solid var(--rail-active); border-radius: var(--radius-control); }
+.theme-segments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 2px; border: 1px solid var(--rail-active); border-radius: var(--radius-control); }
 .theme-segments label { position: relative; }
 .theme-choice {
   display: flex;
@@ -340,19 +340,39 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 .rail-collapsed .theme-segments { grid-template-columns: minmax(0, 1fr); }
 .rail-collapsed .rail-health { padding-inline: 0; }
 
-.workspace { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
+/* The rail colour wraps the content panel on the left and top, like a frame. */
+.workspace { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; height: 100%; overflow: hidden; background: var(--rail); }
 .page-container { width: 100%; max-width: var(--content-width); margin-inline: auto; padding-inline: 32px; }
-.top-bar { position: relative; z-index: 10; flex: none; height: var(--bar-height); border-bottom: 1px solid var(--border); background: var(--canvas); }
+.top-bar { --focus-ring: var(--rail-focus); position: relative; z-index: 10; flex: none; height: var(--bar-height); background: var(--rail); color: var(--rail-text); }
 .top-bar-inner { display: flex; align-items: center; gap: 12px; height: 100%; }
 .top-bar-heading { min-width: 0; }
 .top-bar-heading h1, .top-bar-heading p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.top-bar-heading p { color: var(--text-muted); font-size: 13px; }
+.top-bar-heading p { color: var(--rail-muted); font-size: 13px; }
+.top-bar .btn-ghost { color: var(--rail-muted); }
+.top-bar .btn-ghost:hover:not(:disabled) { background: var(--rail-hover); color: var(--rail-text); }
+.top-bar .btn-secondary { border-color: color-mix(in srgb, var(--rail-muted) 55%, transparent); background: transparent; color: var(--rail-text); }
+.top-bar .btn-secondary:hover:not(:disabled) { background: var(--rail-hover); }
+/* The brand green is too dark to read on the rail, so primary actions use its light tint here. */
+.top-bar .btn-primary { background: var(--rail-focus); color: #0c120f; }
+.top-bar .btn-primary:hover:not(:disabled) { background: #95d2b3; }
+.top-bar .badge { background: var(--rail-active); color: var(--rail-text); }
+.top-bar .avatar { background: var(--rail-active); color: var(--rail-text); }
+.top-bar .profile-trigger:hover .avatar, .top-bar .profile-trigger[aria-expanded="true"] .avatar { background: var(--rail-hover); box-shadow: 0 0 0 1px var(--rail-muted); }
 .top-bar-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
 .page-actions { display: flex; align-items: center; gap: 8px; }
 .page-actions:empty { display: none; }
-.top-bar-divider { width: 1px; height: 20px; background: var(--border); }
+.top-bar-divider { width: 1px; height: 20px; background: var(--rail-active); }
 .page-actions:empty + .top-bar-divider { display: none; }
-.app-content { flex: 1; min-height: 0; outline-offset: -3px; }
+.app-content {
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--rail-active);
+  border-block-end: 0;
+  border-inline-end: 0;
+  border-start-start-radius: 16px;
+  background: var(--canvas);
+  outline-offset: -3px;
+}
 .app-content-ask { display: flex; flex-direction: column; overflow: clip; }
 .page-scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable both-edges; }
 .standard-page { padding-block: 24px 40px; }
@@ -431,6 +451,10 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 .drawer-navigation .rail-content { height: auto; min-height: 100%; padding-top: 12px; }
 .drawer-navigation .rail-main { overflow: visible; }
 
+/* Without the rail, round both top corners of the content panel. */
+@media (width < 1024px) {
+  .app-content { border-start-end-radius: 16px; }
+}
 @media (width < 640px) {
   .page-container { padding-inline: 16px; }
   .top-bar-inner, .top-bar-actions { gap: 6px; }

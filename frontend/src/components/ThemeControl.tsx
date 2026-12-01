@@ -1,11 +1,10 @@
 import { useId } from 'react'
-import { Monitor, Moon, Sun } from 'lucide-react'
+import { Moon, Sun } from 'lucide-react'
 import type { Theme } from '../hooks/theme.ts'
 
 const options = [
   { value: 'light', label: 'Light', Icon: Sun },
   { value: 'dark', label: 'Dark', Icon: Moon },
-  { value: 'system', label: 'System', Icon: Monitor },
 ] as const
 
 export function ThemeControl({ theme, selectTheme }: {

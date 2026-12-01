@@ -68,6 +68,8 @@ export function AskPage() {
   const count = documents.data?.total
   const hasDocuments = (count ?? 0) > 0
   const busy = activeId !== null
+  const welcome = turns.length === 0 && hasDocuments
+  const wasWelcome = useRef(welcome)
 
   useLayoutEffect(() => {
     following.current = turns.length > 0
@@ -85,6 +87,12 @@ export function AskPage() {
     return () => observer.disconnect()
   }, [])
 
+  // Keep typing focus when the composer moves from the centre to the bottom dock.
+  useEffect(() => {
+    if (wasWelcome.current && !welcome) document.getElementById('policy-question')?.focus({ preventScroll: true })
+    wasWelcome.current = welcome
+  }, [welcome])
+
   const openSource = useCallback((chunks: RetrievedChunkOut[], chunkId: string) => {
     if (wide) setSource({ chunks, chunkId })
   }, [wide])
@@ -100,6 +108,17 @@ export function AskPage() {
     setDraft('')
     void ask(question)
   }
+
+  const context = count === 0
+    ? <>No documents yet · <button className="text-link" type="button" onClick={pickFiles}>Upload</button></>
+    : count === undefined ? documents.isError
+      ? <>Documents unavailable · <Link className="text-link" to="/documents">Manage</Link></>
+      : 'Checking your documents…'
+      : <>Searching <span className="tabular">{count}</span> {count === 1 ? 'document' : 'documents'}
+        {' · '}<Link className="text-link" to="/documents">Manage</Link></>
+  // Rendered in exactly one place: centred on the welcome screen, otherwise docked at the bottom.
+  const composer = <Composer value={draft} change={setDraft} busy={busy}
+    onSend={() => send(draft)} onStop={stop} onAttach={pickFiles} />
 
   return (
     <>
@@ -117,7 +136,7 @@ export function AskPage() {
                 <Button variant="primary" loading={addingSamples} onClick={loadSamples}>Load sample documents</Button>
                 <Button onClick={pickFiles}>Upload my own</Button>
               </AskOnboarding>}
-              {hasDocuments && <AskWelcome email={userEmail} documentCount={count ?? 0} busy={busy} onAsk={send} />}
+              {welcome && <AskWelcome email={userEmail} busy={busy} onAsk={send} composer={composer} context={context} />}
             </div>
             : <div className="conversation">
               {turns.map((turn) => turn.status === 'running'
@@ -129,18 +148,10 @@ export function AskPage() {
           <UploadRows queue={uploads} />
         </div>
       </section>
-      <div className="page-container composer-dock">
-        <p className="composer-context">
-          {count === 0 ? <>No documents yet · <button className="text-link" type="button" onClick={pickFiles}>Upload</button></>
-            : count === undefined ? documents.isError
-              ? <>Documents unavailable · <Link className="text-link" to="/documents">Manage</Link></>
-              : 'Checking your documents…'
-              : <>Searching <span className="tabular">{count}</span> {count === 1 ? 'document' : 'documents'}
-                {' · '}<Link className="text-link" to="/documents">Manage</Link></>}
-        </p>
-        <Composer value={draft} change={setDraft} busy={busy}
-          onSend={() => send(draft)} onStop={stop} onAttach={pickFiles} />
-      </div>
+      {!welcome && <div className="page-container composer-dock">
+        <p className="composer-context">{context}</p>
+        {composer}
+      </div>}
       <SourcesDrawer selection={source} close={() => setSource(null)} />
     </>
   )

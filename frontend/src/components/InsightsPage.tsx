@@ -15,6 +15,9 @@ const count = new Intl.NumberFormat()
 const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 })
 const currency = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 4 })
 const latency = (value: number) => count.format(Math.round(value)) + ' ms'
+const seconds = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+// Stat tiles are narrow, so long latencies read as seconds instead of wrapping.
+const latencyStat = (value: number) => value < 1000 ? latency(value) : seconds.format(value / 1000) + ' s'
 const providerNames: Record<string, string> = { groq: 'Groq', 'groq-fallback': 'Groq fallback', ollama: 'Ollama' }
 const providerClasses: Record<string, string> = { groq: 'provider-groq', 'groq-fallback': 'provider-fallback', ollama: 'provider-ollama' }
 
@@ -117,8 +120,8 @@ export function InsightsPage() {
   const data = metrics.data
   const stats = [
     ['Requests', data && count.format(data.total_requests)],
-    ['p50 latency', data && latency(data.p50_latency_ms)],
-    ['p95 latency', data && latency(data.p95_latency_ms)],
+    ['p50 latency', data && latencyStat(data.p50_latency_ms)],
+    ['p95 latency', data && latencyStat(data.p95_latency_ms)],
     ['Error rate', data && percent.format(data.error_rate)],
     ['Refusal rate', data && percent.format(data.refusal_rate)],
     ['Estimated cost', data && currency.format(data.estimated_cost_usd)],

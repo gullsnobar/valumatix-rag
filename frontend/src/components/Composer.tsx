@@ -14,6 +14,8 @@ export function Composer({ value, change, onSend, onStop, onAttach, busy }: {
   busy: boolean
 }) {
   const box = useRef<HTMLTextAreaElement>(null)
+  // The counter only appears once it matters, near the limit.
+  const nearLimit = value.length >= QUESTION_LIMIT * 0.8
   useLayoutEffect(() => {
     const element = box.current
     if (!element) return
@@ -38,11 +40,10 @@ export function Composer({ value, change, onSend, onStop, onAttach, busy }: {
       <label className="sr-only" htmlFor="policy-question">Question</label>
       <Textarea id="policy-question" ref={box} rows={1} dir="auto" maxLength={QUESTION_LIMIT} value={value}
         onChange={(event) => change(event.currentTarget.value)} onKeyDown={onKeyDown}
-        placeholder="Ask anything about your policies…" aria-describedby="question-length" />
+        placeholder="Ask anything about your policies…" aria-describedby={nearLimit ? 'question-length' : undefined} />
       <div className="composer-controls">
         <Button variant="ghost" icon={Paperclip} aria-label="Upload a document" title="Upload a document" onClick={onAttach} />
-        <span className="composer-hint" aria-hidden="true"><kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span>
-        <span className="composer-count tabular" id="question-length">{value.length} / {QUESTION_LIMIT}</span>
+        {nearLimit && <span className="composer-count tabular" id="question-length">{value.length} / {QUESTION_LIMIT}</span>}
         {busy
           ? <Button onClick={onStop}>Stop</Button>
           : <Button type="submit" variant="primary" icon={Send} disabled={!value.trim()}>Send</Button>}

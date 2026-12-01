@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
 
-export type Theme = 'light' | 'dark' | 'system'
+export type Theme = 'light' | 'dark'
 const themeKey = 'tarnwick-theme'
+
+/** Return the saved theme, or the device preference until the user picks one. */
 export function readTheme(): Theme {
   const saved = localStorage.getItem(themeKey)
-  return saved === 'light' || saved === 'dark' ? saved : 'system'
+  if (saved === 'light' || saved === 'dark') return saved
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
 export function applyTheme(theme: Theme) {
-  if (theme === 'system') delete document.documentElement.dataset.theme
-  else document.documentElement.dataset.theme = theme
+  document.documentElement.dataset.theme = theme
 }
 
 export function useTheme() {
