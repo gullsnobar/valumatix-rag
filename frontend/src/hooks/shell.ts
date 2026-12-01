@@ -5,6 +5,7 @@ import type { UploadQueue } from './useUploadQueue.ts'
 
 export interface ShellContext {
   ownerId: string
+  userEmail: string
   uploads: UploadQueue
   conversation: Conversation
   notify: Notify

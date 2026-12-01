@@ -99,7 +99,7 @@ export function AppShell({ user }: { user: UserOut }) {
 
   const pickFiles = () => uploadsInput.current?.click()
   const data: ShellContext = {
-    ownerId: user.id, uploads, conversation, notify: setNotice, pickFiles, actionsSlot,
+    ownerId: user.id, userEmail: user.email, uploads, conversation, notify: setNotice, pickFiles, actionsSlot,
     draft, setDraft, addingSamples: samples.isPending,
     loadSamples: () => { if (!samples.isPending) samples.mutate() },
   }

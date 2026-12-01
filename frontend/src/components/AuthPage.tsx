@@ -37,6 +37,10 @@ function validate(signup: boolean, { email, password, confirmation }: AuthFields
   return errors
 }
 
+// A revealed password is plain text, and enhanced spellcheck in Chrome and Edge can send
+// plain text to a cloud service. Credentials must never be spellchecked or autocorrected.
+const privateField = { spellCheck: false, autoCapitalize: 'none', autoCorrect: 'off' } as const
+
 const strengthLabels = ['Weak', 'Fair', 'Good', 'Strong']
 
 function PasswordStrength({ password }: { password: string }) {
@@ -68,8 +72,10 @@ function PasswordField({ id, value, error, busy, change, fieldRef, signup }: {
   return <Field id={id} label={confirmation ? 'Confirm password' : 'Password'} error={error}
     hint={signup && !confirmation ? <PasswordStrength password={value} /> : undefined}>
     <div className="password-field">
-      <Input id={id} ref={fieldRef} type={visible ? 'text' : 'password'} disabled={busy}
+      {/* Mask again while submitting, so password managers see a password field. */}
+      <Input id={id} ref={fieldRef} name={id} type={visible && !busy ? 'text' : 'password'} disabled={busy}
         autoComplete={signup ? 'new-password' : 'current-password'} value={value} invalid={Boolean(error)}
+        {...privateField}
         onChange={(event) => change(event.currentTarget.value)} aria-describedby={describedBy || undefined} />
       <Button variant="ghost" size="sm" className="password-toggle" icon={visible ? EyeOff : Eye} disabled={busy}
         onClick={() => setVisible(!visible)}
@@ -143,7 +149,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
     </div>
     <form noValidate onSubmit={(event) => { void submit(event) }} className="auth-form" aria-busy={busy}>
       <Field id="email" label="Email" error={errors.email}>
-        <Input id="email" ref={email} type="email" autoComplete="email" disabled={busy} value={values.email}
+        <Input id="email" ref={email} name="email" type="email" autoComplete="email" disabled={busy}
+          value={values.email} {...privateField}
           onChange={(event) => change('email', event.currentTarget.value)} invalid={Boolean(errors.email)}
           aria-describedby={errors.email ? 'email-error' : undefined} />
       </Field>

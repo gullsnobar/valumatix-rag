@@ -38,9 +38,10 @@ export function Composer({ value, change, onSend, onStop, onAttach, busy }: {
       <label className="sr-only" htmlFor="policy-question">Question</label>
       <Textarea id="policy-question" ref={box} rows={1} dir="auto" maxLength={QUESTION_LIMIT} value={value}
         onChange={(event) => change(event.currentTarget.value)} onKeyDown={onKeyDown}
-        placeholder="Ask about a policy…" aria-describedby="question-length" />
+        placeholder="Ask anything about your policies…" aria-describedby="question-length" />
       <div className="composer-controls">
         <Button variant="ghost" icon={Paperclip} aria-label="Upload a document" title="Upload a document" onClick={onAttach} />
+        <span className="composer-hint" aria-hidden="true"><kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span>
         <span className="composer-count tabular" id="question-length">{value.length} / {QUESTION_LIMIT}</span>
         {busy
           ? <Button onClick={onStop}>Stop</Button>

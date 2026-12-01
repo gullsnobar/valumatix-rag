@@ -1,20 +1,9 @@
 import { useEffect, useId, useRef } from 'react'
 import { LogOut } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
+import { displayProfile } from '../profile.ts'
 import { Popover } from './Popover.tsx'
 import { Button } from './ui/Button.tsx'
-
-function displayProfile(email: string) {
-  const local = email.split('@')[0]
-  const words = local.split(/[._-]+/).filter(Boolean)
-  const initials = local.split(/[._\d-]+/).filter(Boolean)
-  const letters = initials.length >= 2
-    ? initials[0][0] + initials[1][0] : (initials[0] ?? local).slice(0, 2)
-  return {
-    initials: letters.toUpperCase(),
-    name: words.map((word) => word[0].toUpperCase() + word.slice(1)).join(' ') || local,
-  }
-}
 
 export function ProfileMenu({ email, open, setOpen, requestSignOut }: {
   email: string

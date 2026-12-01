@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
 import type { RetrievedChunkOut } from '../api/types.ts'
 import type { Notify } from '../hooks/notices.ts'
@@ -6,8 +6,8 @@ import { useShell } from '../hooks/shell.ts'
 import type { LiveStore, Turn } from '../hooks/useConversation.ts'
 import { useDocuments } from '../hooks/useDocuments.ts'
 import { useMediaQuery } from '../hooks/useMediaQuery.ts'
-import { exampleQuestions } from '../questions.ts'
 import { Answer, AnswerText } from './Answer.tsx'
+import { AskOnboarding, AskWelcome } from './AskWelcome.tsx'
 import { Composer } from './Composer.tsx'
 import { PipelineProgress } from './PipelineProgress.tsx'
 import { SourcesDrawer } from './Sources.tsx'
@@ -53,17 +53,25 @@ const FinishedTurn = memo(function FinishedTurn({ turn, busy, notify, openSource
 })
 
 export function AskPage() {
-  const { ownerId, uploads, conversation, notify, pickFiles, draft, setDraft, addingSamples, loadSamples } = useShell()
+  const {
+    ownerId, userEmail, uploads, conversation, notify, pickFiles, draft, setDraft, addingSamples, loadSamples,
+  } = useShell()
   const { turns, activeId, live, ask, stop } = conversation
   const [source, setSource] = useState<SourceSelection | null>(null)
   const scroller = useRef<HTMLElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
+  // Only a conversation follows new content; the welcome screen stays at the top.
+  const following = useRef(false)
   const wide = useMediaQuery('(width >= 1024px)')
   const documents = useDocuments(ownerId)
   const count = documents.data?.total
   const hasDocuments = (count ?? 0) > 0
   const busy = activeId !== null
+
+  useLayoutEffect(() => {
+    following.current = turns.length > 0
+  }, [turns.length])
 
   // Follow the conversation while the reader is at the bottom, including while text streams in.
   useEffect(() => {
@@ -71,7 +79,7 @@ export function AskPage() {
     const body = content.current
     if (!element || !body) return
     const observer = new ResizeObserver(() => {
-      if (pinned.current) element.scrollTop = element.scrollHeight
+      if (pinned.current && following.current) element.scrollTop = element.scrollHeight
     })
     observer.observe(body)
     return () => observer.disconnect()
@@ -105,22 +113,11 @@ export function AskPage() {
               {documents.isPending && <Card padded className="ask-intro"><Skeleton lines={4} label="Loading documents" /></Card>}
               {documents.isError && !hasDocuments && <EmptyState tone="error" title="Could not load documents."
                 actions={<Button size="sm" onClick={() => { void documents.refetch() }}>Retry</Button>} />}
-              {documents.isSuccess && !hasDocuments && <Card padded className="ask-intro">
-                <EmptyState title="Start by adding your documents"
-                  description="Upload policy files or load the samples. Then ask a question in plain language and check the source shown under every answer."
-                  actions={<>
-                    <Button variant="primary" loading={addingSamples} onClick={loadSamples}>Load sample documents</Button>
-                    <Button onClick={pickFiles}>Upload my own</Button>
-                  </>} />
-              </Card>}
-              {hasDocuments && <>
-                <h2 className="suggestions-heading">What would you like to know?</h2>
-                <ul className="suggestions" aria-label="Example questions">
-                  {exampleQuestions.map((example) => <li key={example}>
-                    <Button variant="ghost" className="suggestion" disabled={busy} onClick={() => send(example)}>{example}</Button>
-                  </li>)}
-                </ul>
-              </>}
+              {documents.isSuccess && !hasDocuments && <AskOnboarding>
+                <Button variant="primary" loading={addingSamples} onClick={loadSamples}>Load sample documents</Button>
+                <Button onClick={pickFiles}>Upload my own</Button>
+              </AskOnboarding>}
+              {hasDocuments && <AskWelcome email={userEmail} documentCount={count ?? 0} busy={busy} onAsk={send} />}
             </div>
             : <div className="conversation">
               {turns.map((turn) => turn.status === 'running'

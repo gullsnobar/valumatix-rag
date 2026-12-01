@@ -50,6 +50,9 @@
   --focus-ring: var(--primary);
   --shadow-floating: 0 16px 40px -16px light-dark(rgb(16 41 31 / 30%), rgb(0 0 0 / 70%)),
     0 2px 8px -2px light-dark(rgb(16 41 31 / 10%), rgb(0 0 0 / 40%));
+  /* Resting elevation for prominent surfaces such as the composer and hovered cards. */
+  --shadow-soft: 0 1px 2px light-dark(rgb(16 41 31 / 6%), rgb(0 0 0 / 35%)),
+    0 10px 28px -14px light-dark(rgb(16 41 31 / 22%), rgb(0 0 0 / 65%));
   --radius-control: 8px;
   --radius-card: 12px;
   --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -159,6 +162,13 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 .input:disabled, .textarea:disabled { background: var(--surface-2); cursor: not-allowed; }
 .input[aria-invalid="true"], .textarea[aria-invalid="true"] { border-color: var(--danger); }
 .input::placeholder, .textarea::placeholder { color: var(--text-subtle); opacity: 1; }
+/* Keep browser autofill on brand: a neutral tint instead of the default blue or yellow. */
+.input:autofill, .input:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
+  box-shadow: 0 0 0 1000px var(--surface-2) inset;
+  transition: background-color 600000s 0s;
+}
 .field { display: grid; gap: 6px; }
 .field-label { font-size: 13px; font-weight: 500; }
 .field-hint { font-size: 12px; color: var(--text-muted); }

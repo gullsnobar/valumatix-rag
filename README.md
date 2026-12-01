@@ -7,7 +7,7 @@ Question answering over company policy documents, where every answer cites the p
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)
 ![React](https://img.shields.io/badge/react-19-blue.svg)
 
-Live demo: see [DEPLOYMENT.md](DEPLOYMENT.md).
+**Live demo:** [valumatix-rag-699b.vercel.app](https://valumatix-rag-699b.vercel.app/) · **Video walkthrough:** [watch on Google Drive](https://drive.google.com/file/d/1ULOCN80I75eCvyrgNto8-ptqDv-Slhlc/view?usp=sharing)
 
 ## Highlights
 
@@ -295,4 +295,10 @@ See the [AI usage disclosure](docs/ai-usage/README.md) for tools, model details,
 
 ## Deployment
 
-Not deployed yet. [DEPLOYMENT.md](DEPLOYMENT.md) walks through a free setup: the API and the web client on Vercel, PostgreSQL with pgvector on Neon, and Jina AI embeddings.
+PolicyDesk RAG runs on free plans: the web client and the API on Vercel, PostgreSQL with pgvector on Neon, and Jina AI embeddings.
+
+- **Web app:** [valumatix-rag-699b.vercel.app](https://valumatix-rag-699b.vercel.app/). Sign up, then load the sample documents.
+- **API documentation:** [valumatix-rag.vercel.app/docs](https://valumatix-rag.vercel.app/docs)
+- **Video walkthrough:** [watch on Google Drive](https://drive.google.com/file/d/1ULOCN80I75eCvyrgNto8-ptqDv-Slhlc/view?usp=sharing)
+
+[DEPLOYMENT.md](DEPLOYMENT.md) walks through the setup step by step.

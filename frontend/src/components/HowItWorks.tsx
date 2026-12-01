@@ -29,7 +29,7 @@ export function HowItWorks({ chooseQuestion }: { chooseQuestion: (question: stri
       <h3>What you can try</h3>
       <p>Load the sample documents and pick a question to fill the composer. The France question is there to try a refusal.</p>
       <ul className="guide-questions">
-        {[...exampleQuestions, 'What is the capital of France?'].map((question) => <li key={question}>
+        {[...exampleQuestions.map(({ question }) => question), 'What is the capital of France?'].map((question) => <li key={question}>
           <Button variant="ghost" className="suggestion" onClick={() => chooseQuestion(question)}>{question}</Button>
         </li>)}
       </ul>
