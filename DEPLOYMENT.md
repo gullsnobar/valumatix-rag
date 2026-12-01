@@ -64,7 +64,7 @@ Health checks never call Jina, so they do not use your tokens. Tokens are used w
    | --- | --- |
    | `DATABASE_URL` | The Neon connection string from step a |
    | `GROQ_API_KEY` | Your Groq key |
-   | `JWT_SECRET` | A new random value, generated as shown below. Do not reuse your local one |
+   | `JWT_SECRET` | A new random value of at least 32 characters, generated as shown below. Do not reuse your local one. The backend refuses to start with a shorter value |
    | `EMBED_PROVIDER` | `jina` |
    | `JINA_API_KEY` | The Jina key from step b |
    | `FALLBACK_PROVIDER` | `groq` |
@@ -127,6 +127,8 @@ Health checks never call Jina, so they do not use your tokens. Tokens are used w
 
    The address is compiled into the site at build time. If it is missing, the build stops with `Set VITE_API_URL to the backend URL…`.
 
+   The site's Content-Security-Policy only lets the browser call addresses listed under `connect-src` in `frontend/vercel.json`. It already lists `https://valumatix-rag.vercel.app`. If your backend has a different address, replace that entry with your backend's production address. Otherwise the build stops with `Add https://… to connect-src in the Content-Security-Policy header in frontend/vercel.json.`
+
 4. Click **Deploy**. When it finishes, copy the frontend's production address under **Domains**, for example `https://policydesk.vercel.app`.
 5. Allow the frontend to call the backend:
    1. Open the **backend** project → **Settings → Environment Variables**.
@@ -150,6 +152,12 @@ The answer cites its sources. Click a citation to see the passage it came from.
 **Do not import your local `.env` into Vercel.** It points `DATABASE_URL` at your Docker database on `localhost`, which a Vercel function cannot reach, and it selects Ollama, which cannot run there. Enter the values from step c instead.
 
 **"This page is unavailable" or `500 FUNCTION_INVOCATION_FAILED`.** The function crashed before it could answer. In older versions this happened when the database was unreachable at startup; the logs then show `ConnectionRefusedError` and `cannot import name 'vc_handler'`. The second error only follows the first. Current versions stay up and return 503 instead, so check the `Configuration problem:` lines and `/health`. The web app is the separate frontend project; the backend address itself redirects to `/docs`.
+
+**`500 FUNCTION_INVOCATION_FAILED` and `JWT_SECRET must be a private random value of at least 32 characters` in the logs.** The backend refuses to start with a short signing key or the example from `.env.example`. Generate a new one as shown in step c, save it under **Environment Variables**, and redeploy. The log never shows the key itself.
+
+**Requests from the web app fail with `Refused to connect` in the browser console.** The backend address is missing from `connect-src` in `frontend/vercel.json`. Add it as described in step d and redeploy the frontend.
+
+**"You have reached the limit of 50 documents" or "the daily limit" for questions.** These are the public-demo limits. Raise them on the backend with `MAX_DOCUMENTS_PER_USER` and `MAX_ASKS_PER_USER_PER_DAY` if you need more, then redeploy.
 
 **A login page or "Protected by Vercel Authentication" instead of the API.** You opened a deployment-specific address (`…-yourname.vercel.app`). Use the production address under **Domains** in the browser, in `VITE_API_URL`, and in `CORS_ORIGINS`.
 
