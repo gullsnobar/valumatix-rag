@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 from fastapi import Depends, FastAPI, File, Query, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
@@ -371,6 +371,13 @@ async def remove_document(document_id: UUID, owner_id: Owner, session: Session) 
 
     await delete_document(session, owner_id, document_id)
     return Response(status_code=204)
+
+
+@app.get("/", include_in_schema=False)
+async def root() -> RedirectResponse:
+    """Send visitors of the bare API address to the interactive documentation."""
+
+    return RedirectResponse("/docs")
 
 
 @app.get(
