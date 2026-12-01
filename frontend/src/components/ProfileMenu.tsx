@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef } from 'react'
-import { LogOut } from 'lucide-react'
+import { useId, useRef } from 'react'
+import { ChevronDown, LogOut } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { displayProfile } from '../profile.ts'
 import { Popover } from './Popover.tsx'
@@ -15,10 +15,11 @@ export function ProfileMenu({ email, open, setOpen, requestSignOut }: {
   const trigger = useRef<HTMLButtonElement>(null)
   const profile = displayProfile(email)
   return <div className="popover-anchor profile-anchor">
-    <button type="button" className="profile-trigger" ref={trigger} aria-expanded={open}
-      aria-label={'Profile menu for ' + email} title={profile.name}
-      aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
+    <button type="button" className="profile-trigger" ref={trigger} aria-expanded={open} aria-haspopup="true"
+      aria-label={'Profile menu for ' + email} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
       <span className="avatar" aria-hidden="true">{profile.initials}</span>
+      <span className="profile-trigger-name" aria-hidden="true">{profile.name}</span>
+      <ChevronDown className="profile-trigger-chevron" aria-hidden="true" />
     </button>
     <AnimatePresence>{open && <Popover id={id} label="Account" placement="below"
       onClose={() => setOpen(false)} restoreFocusTo={trigger}>
@@ -34,42 +35,4 @@ export function ProfileMenu({ email, open, setOpen, requestSignOut }: {
       }}>Sign out</Button>
     </Popover>}</AnimatePresence>
   </div>
-}
-
-export function SignOutDialog({ close, confirm, trigger }: {
-  close: () => void
-  confirm: () => void
-  trigger: HTMLButtonElement | null
-}) {
-  const title = useId()
-  const dialog = useRef<HTMLDialogElement>(null)
-  const cancel = useRef<HTMLButtonElement>(null)
-  const signOut = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    const element = dialog.current
-    element?.showModal()
-    cancel.current?.focus()
-    return () => {
-      element?.close()
-      if (trigger?.isConnected) trigger.focus()
-    }
-  }, [trigger])
-  return <dialog className="dialog" ref={dialog} aria-labelledby={title} onKeyDown={(event) => {
-    if (event.key !== 'Tab') return
-    const edge = event.shiftKey ? cancel.current : signOut.current
-    if (document.activeElement === edge) {
-      event.preventDefault()
-      const next = event.shiftKey ? signOut.current : cancel.current
-      next?.focus()
-    }
-  }} onCancel={(event) => {
-    event.preventDefault()
-    close()
-  }}>
-    <h2 id={title}>Sign out of PolicyDesk RAG?</h2>
-    <div className="dialog-actions">
-      <Button ref={cancel} onClick={close}>Cancel</Button>
-      <Button ref={signOut} variant="primary" onClick={confirm}>Sign out</Button>
-    </div>
-  </dialog>
 }

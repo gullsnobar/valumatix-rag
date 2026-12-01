@@ -17,7 +17,7 @@ def _settings(**values: object) -> Settings:
     defaults: dict[str, object] = {
         "database_url": "postgresql+asyncpg://localhost/test",
         "groq_api_key": "test",
-        "jwt_secret": "test",
+        "jwt_secret": "test-jwt-secret-of-at-least-32-chars",
         "embed_provider": "jina",
         "jina_api_key": "jina-test-key",
         "jina_base_url": "https://jina.test/v1",

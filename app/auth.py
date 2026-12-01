@@ -1,6 +1,7 @@
 """Hash credentials, manage accounts, and authenticate bearer-token subjects."""
 
 import asyncio
+import logging
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, TypedDict
 from uuid import UUID
@@ -11,16 +12,16 @@ from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import Settings, get_settings
+from app.config import EXAMPLE_SIGNING_KEY, MIN_SIGNING_KEY_CHARS, Settings, get_settings
 from app.errors import ExternalServiceError, InvalidCredentialsError, UnauthorizedError
 from app.repository import create_user, get_user, get_user_by_email
 from app.schemas import AuthResponse, LoginRequest, SignupRequest, UserOut
 
+logger = logging.getLogger(__name__)
 _BCRYPT_ROUNDS = 12
 _MAX_PASSWORD_BYTES = 72
 # Match the verification cost of a real account even when the email is unknown.
 _DUMMY_PASSWORD_HASH = "$2b$12$Qx.7JaP96b65PJJsoeVMRebIrULFNpxzxg8viFrJGIP4gBwaJoQ/y"
-_EXAMPLE_SIGNING_KEY = "change_me_to_a_long_random_string"
 _bearer = HTTPBearer(auto_error=False, bearerFormat="JWT")
 
 
@@ -33,9 +34,11 @@ class AccessClaims(TypedDict):
 
 
 def _signing_key(settings: Settings) -> str:
+    # Settings already refuse a weak key at startup. This guards values changed at runtime.
     key = settings.jwt_secret.get_secret_value()
-    if key.strip() == _EXAMPLE_SIGNING_KEY or len(key.encode("utf-8")) < 32:
-        raise ExternalServiceError("Configure a private JWT_SECRET of at least 32 bytes.")
+    if key.strip() == EXAMPLE_SIGNING_KEY or len(key) < MIN_SIGNING_KEY_CHARS:
+        logger.error("JWT_SECRET is too short or is the public example value")
+        raise ExternalServiceError("Sign-in is temporarily unavailable.")
     return key
 
 
@@ -49,15 +52,22 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, password_hash: str) -> bool:
-    """Verify a password against its bcrypt hash."""
+    """Verify a password against its bcrypt hash, always running exactly one bcrypt check.
 
+    A password over bcrypt's 72-byte limit can never match, but it is still checked against
+    the dummy hash so that the response time does not depend on the password's length.
+    """
+
+    encoded = password.encode("utf-8")
+    acceptable = len(encoded) <= _MAX_PASSWORD_BYTES
     try:
-        encoded = password.encode("utf-8")
-        return len(encoded) <= _MAX_PASSWORD_BYTES and bcrypt.checkpw(
-            encoded, password_hash.encode("ascii")
+        matched = bcrypt.checkpw(
+            encoded[:_MAX_PASSWORD_BYTES],
+            (password_hash if acceptable else _DUMMY_PASSWORD_HASH).encode("ascii"),
         )
     except ValueError:
         return False
+    return acceptable and matched
 
 
 def create_access_token(user_id: UUID | str) -> str:

@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
 from uuid import UUID, uuid4
 
+import bcrypt
 import httpx
 import jwt
 import pytest
@@ -232,7 +233,7 @@ async def test_signup_is_rate_limited(
     """Throttle account creation per client, because each signup runs bcrypt."""
 
     client, prefix = auth_api
-    monkeypatch.setattr(get_settings(), "rate_limit_signup", "2/minute")
+    monkeypatch.setattr(get_settings(), "max_signups_per_ip_per_hour", 2)
     for index in range(2):
         await _signup(client, f"{prefix}limited{index}@example.com")
     response = await client.post(
@@ -303,3 +304,79 @@ async def test_example_signing_key_is_rejected(
     )
     response = await client.get("/documents", headers={"Authorization": f"Bearer {token}"})
     assert_error(response, 401, "unauthorized")
+
+
+async def test_password_over_72_bytes_gets_a_clear_message(
+    auth_api: tuple[httpx.AsyncClient, str],
+) -> None:
+    """Refuse 37 characters that encode to 73 bytes instead of letting bcrypt truncate them."""
+
+    client, prefix = auth_api
+    password = "é" * 36 + "a"
+    assert len(password) == 37 and len(password.encode("utf-8")) == 73
+    response = await client.post(
+        "/auth/signup", json={"email": f"{prefix}bytes@example.test", "password": password}
+    )
+    error = assert_error(response, 422, "validation_error")
+    assert "at most 72 bytes" in error["message"]
+    assert password not in response.text
+
+
+async def test_password_field_is_capped_at_128_characters(
+    auth_api: tuple[httpx.AsyncClient, str],
+) -> None:
+    """Bound the password field for signup and login without echoing the value."""
+
+    client, prefix = auth_api
+    password = "p" * 129
+    for path in ("/auth/signup", "/auth/login"):
+        response = await client.post(
+            path, json={"email": f"{prefix}cap@example.test", "password": password}
+        )
+        error = assert_error(response, 422, "validation_error")
+        assert "128 characters" in error["message"]
+        assert password not in response.text
+
+
+async def test_every_login_failure_runs_one_bcrypt_check(
+    auth_api: tuple[httpx.AsyncClient, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Unknown emails, wrong passwords, and overlong passwords all pay the same bcrypt cost."""
+
+    client, prefix = auth_api
+    email = f"{prefix}timing@example.test"
+    await _signup(client, email)
+    checked: list[bytes] = []
+    real_checkpw = bcrypt.checkpw
+
+    def counting_checkpw(password: bytes, hashed: bytes) -> bool:
+        checked.append(hashed)
+        return real_checkpw(password, hashed)
+
+    monkeypatch.setattr(bcrypt, "checkpw", counting_checkpw)
+    attempts = [
+        (email, "wrong-password"),
+        (f"{prefix}missing@example.test", "wrong-password"),
+        (email, "x" * 100),
+    ]
+    for login_email, password in attempts:
+        checked.clear()
+        response = await client.post(
+            "/auth/login", json={"email": login_email, "password": password}
+        )
+        assert_error(response, 401, "invalid_credentials")
+        assert len(checked) == 1, login_email
+        assert checked[0].startswith(b"$2b$12$")
+
+
+async def test_login_normalizes_the_email(auth_api: tuple[httpx.AsyncClient, str]) -> None:
+    """Accept surrounding spaces and any letter case, like signup does."""
+
+    client, prefix = auth_api
+    email = f"{prefix}spaces@example.test"
+    await _signup(client, email)
+    response = await client.post(
+        "/auth/login", json={"email": f"  {email.upper()}  ", "password": _PASSWORD}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["user"]["email"] == email

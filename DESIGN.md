@@ -327,15 +327,15 @@ Regex rules can miss new phrasings or flag benign ones. The classifier adds a cl
 | 200 | Success or structured refusal | Reads, login, JSON ask, or opened SSE stream |
 | 201 | Created | Account or document created |
 | 204 | No content | Owned document deleted |
-| 400 | `empty_file`, `corrupt_file`, `no_extractable_text` | Empty bytes, signature or parse failures, and files without usable text |
+| 400 | `empty_file`, `corrupt_file`, `no_extractable_text`, `too_many_pages`, `extraction_timeout` | Empty bytes, signature or parse failures, unsafe DOCX or PPTX archives, files without usable text, PDFs over 300 pages, and parsing that takes longer than 60 seconds |
 | 401 | `unauthorized`, `invalid_credentials` | Missing, invalid, or expired bearer credentials, unavailable account profile, or failed login |
 | 404 | `document_not_found`, `http_error` | Missing or other-owner document, or unknown route |
 | 405 | `http_error` | Unsupported HTTP method for a route |
-| 409 | `duplicate_document`, `email_taken` | Same bytes already owned or email already registered |
+| 409 | `duplicate_document`, `email_taken`, `document_limit_reached` | Same bytes already owned, email already registered, or the account already stores the maximum number of documents |
 | 413 | `file_too_large` | Upload above the configured size |
 | 415 | `unsupported_file_type` | Extension outside the allowlist |
-| 422 | `validation_error` | Invalid body, field, query, or path according to the request schema |
-| 429 | `rate_limited` | SlowAPI quota, or a Groq rate limit surfaced with fallback disabled |
+| 422 | `validation_error` | Invalid body, field, query, or path. The message names the rule (for example a password over 72 bytes) but never repeats the submitted value |
+| 429 | `rate_limited`, `daily_limit_reached` | SlowAPI quota, a Groq rate limit surfaced with fallback disabled, or the account's daily question quota |
 | 500 | `internal_error` | Unexpected server failure |
 | 503 | `service_unavailable` or readiness body | Unavailable dependency, unusable JWT config for login or signup, or `/health` reporting a failed check |
 
@@ -357,25 +357,53 @@ Stable envelopes need handler and client maintenance. Provider retries smooth ov
 
 ### Choice
 
-JWTs use HS256 and require a UUID subject, issue time, and expiry. The default lifetime is 720 minutes. Passwords are bcrypt-hashed with 12 rounds, and signup caps passwords at 72 UTF-8 bytes. Protected endpoints use the verified owner ID. Secrets are configured in private `.env` or the process environment. CORS permits one configured browser origin. `ask_logs` stores counts, outcomes, IDs, provider, and timings without question or answer text. [Auth](app/auth.py) · [Database](app/db.py) · [API middleware](app/main.py)
+PolicyDesk RAG is a public demo: anyone can create an account, upload files, and ask questions that cost model and embedding quota. The controls below protect accounts, keep one account's data away from another, and stop a single visitor from using up the free tiers. [Settings](app/config.py) · [Security headers](app/security.py) · [Security tests](tests/api/test_security_api.py)
+
+| Area | Control |
+| --- | --- |
+| Passwords | bcrypt with 12 rounds, hashed off the event loop. Signup needs 8 to 128 characters and refuses anything over 72 bytes in UTF-8 with a clear message, because bcrypt would silently ignore the rest. Login is capped at 128 characters. |
+| Sign-in | Emails are trimmed and lowercased at signup and login. A wrong password and an unknown email get the same 401 and the same message. Every failed login runs exactly one bcrypt check: an unknown email or an over-long password is checked against a dummy hash, so response times do not reveal which accounts exist. |
+| Tokens | HS256 JWTs with subject, issue time, and expiry, valid for 240 minutes. The app refuses to start when `JWT_SECRET` is shorter than 32 characters or is the example value from `.env.example`, without printing the value. |
+| Ownership | Every document, chunk, search, and metrics query is filtered by the owner ID from the verified token. Another account's document returns 404, not 403. |
+| Abuse limits | Each account can store 50 documents (`409 document_limit_reached`, and sample loading is refused at the limit) and ask 100 questions in any 24 hours (`429 daily_limit_reached`). Each client address can create 5 accounts an hour (`429 rate_limited`). All three are settings: `MAX_DOCUMENTS_PER_USER`, `MAX_ASKS_PER_USER_PER_DAY`, `MAX_SIGNUPS_PER_IP_PER_HOUR`. |
+| Uploads | Size limit (4 MB on Vercel), extension allowlist, and file-signature check. DOCX and PPTX are ZIP archives, so before parsing they are opened with `zipfile` and refused (`400 corrupt_file`) if they unpack to more than 50 MB in total, any internal file is over 25 MB, there are more than 2,000 internal files, or a path is absolute or contains `..`. PDFs over 300 pages are refused (`400 too_many_pages`). Parsing runs in a worker thread and is abandoned after 60 seconds (`400 extraction_timeout`). |
+| API headers | Every response, including errors and streamed answers, carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a `Permissions-Policy` that turns off camera, microphone, and location, and `Cross-Origin-Opener-Policy: same-origin`. JSON responses get `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`. `/docs`, `/redoc`, and `/openapi.json` get their own policy that allows only the jsDelivr, Google Fonts, and FastAPI assets those pages load. HSTS is sent when `SERVERLESS=true`. |
+| Web app headers | `frontend/vercel.json` sets a strict Content-Security-Policy (scripts, fonts, and images from the app itself; `connect-src` limited to the API origin; no framing; no plugins), plus `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and a `Permissions-Policy`. The build also writes the same policy into `index.html`, with `connect-src` taken from `VITE_API_URL`, and fails if `vercel.json` does not allow that origin. `style-src` keeps `'unsafe-inline'` because Motion animates with inline styles. |
+| CORS | Only the exact origins in `CORS_ORIGINS`. Wildcards and pattern entries are dropped. Methods are limited to GET, POST, DELETE, and OPTIONS, request headers to `Authorization` and `Content-Type`, and credentials are not allowed, since tokens travel in a header, never in cookies. |
+| XSS | The React app has no `dangerouslySetInnerHTML`, `innerHTML`, `insertAdjacentHTML`, `document.write`, or `eval`, and an ESLint rule fails the build if one is added. Answers, passages, and filenames are rendered as text, so React escapes them. |
+| Session in the browser | The access token is kept in `localStorage`. The web app and the API are different sites on `vercel.app`, and browsers increasingly block third-party cookies, so an HttpOnly cookie would not work reliably here. The strict CSP is the mitigation against script injection. Sign-out and any 401 remove the token and clear all cached query data. |
+| Database | All queries go through SQLAlchemy with bound parameters. A search for SQL built with f-strings or string concatenation found none. The only raw SQL is three fixed statements (`CREATE EXTENSION`, `ALTER TABLE … ADD COLUMN IF NOT EXISTS`, and `SELECT 1` for health), with no user input. |
+| Errors and logs | Unexpected errors return a generic 500 with a request ID, never a stack trace, SQL, or file path. Validation errors name the rule but never echo the input. Logs record method, path, status, latency, request ID, and exception class names. They never contain passwords, tokens, API keys, connection strings, or question text, and `ask_logs` stores only the question length. |
+| Dependencies | `pip-audit -r requirements.txt` and `npm audit --omit=dev` report no known vulnerabilities. The development-only `cross-spawn` advisory was fixed by updating the lockfile. `pip-audit` is pinned in `requirements-dev.txt`. |
 
 ### Why
 
-Owner checks apply to lists, direct access, deletion, retrieval, and telemetry. Login gives the same response for an unknown email and a wrong password, and uses a dummy bcrypt check for an unknown email. The app rejects the public example JWT secret. [Repository](app/repository.py) · [Auth tests](tests/api/test_auth_api.py)
+Each control answers a concrete risk of an open demo: credential stuffing and account enumeration (bcrypt on every path, identical errors), stolen tokens (short lifetime, strict CSP, no credentialed CORS), runaway costs (per-account quotas), hostile files (archive and page limits, timeout), and leaks through errors or logs (generic messages, no payloads in logs). [Auth](app/auth.py) · [Extraction limits](app/ingestion/extractors.py) · [Daily quota](app/asking.py)
+
+slowapi keeps its counters in memory, so on Vercel each serverless instance counts separately, and a new instance starts from zero. The per-minute rate limits and the signup limit are therefore best effort in production. The document limit and the daily question limit are counted in PostgreSQL, so they hold across all instances and are the reliable limits there. [Rate limits](app/main.py) · [Repository](app/repository.py)
 
 ### Alternatives rejected
 
-An anonymous shared corpus would expose documents across accounts. Plaintext passwords, token-bearing logs, and broad CORS would increase credential exposure. Server-side sessions would add storage and lifecycle work.
+A shared Redis store for slowapi would make every rate limit exact, at the cost of another paid or free-tier service to run. HttpOnly cookies would keep the token away from scripts, but need the web app and API on the same site, such as a custom domain with both under it. Server-side sessions would add storage and lifecycle work. Rejecting all inline styles would break Motion's animations.
 
 ### Trade-offs (quality, cost, speed, latency)
 
-Bcrypt intentionally adds computation and runs off the event loop. JWTs let document and ask routes verify without an account lookup on each request. The frontend stores the access token in browser local storage, and sign-out clears it there. The service has no token revocation list or refresh flow. Context sent to Groq still carries the privacy implications of a cloud provider. [Session client](frontend/src/api/session.ts) · [Auth](app/auth.py)
+Known limitations, in plain terms:
+
+- **No logout on the server.** A token stays valid until it expires (at most 4 hours), even after sign-out. There is no revocation list or refresh token.
+- **Rate limits per instance.** As above, only the document and daily question limits are exact on Vercel. Several instances can each allow a little more than the per-minute limits.
+- **Limits can be passed by a few under concurrency.** Two uploads at the same moment can both pass the document check, so an account can end up slightly above 50 documents.
+- **A timed-out parse keeps running.** Python cannot stop a thread, so the request returns `extraction_timeout` while the parse finishes in the background and its result is thrown away.
+- **Token in `localStorage`.** A script injection would be able to read it. The CSP and the no-HTML rule make that unlikely, but they cannot rule it out.
+- **API docs allow inline scripts.** Swagger UI and ReDoc need an inline start-up script and CDN assets, so their pages have a looser policy than the rest of the API. They show only this API's own schema.
+- **Third-party processing.** Questions and retrieved passages are sent to Groq, and document text to Jina for embeddings, under those providers' terms.
+- **No email verification or password reset.** Anyone can register any address.
 
 ## Frontend
 
 ### Choice
 
-PolicyDesk RAG uses React, Vite, strict TypeScript, Tailwind, TanStack Query, and Motion for login, signup, Ask, Documents, and Insights. The interface uses a forest-green rail on neutral surfaces with light, dark, and system theme choices. Green marks primary actions, the active page, and focus; sand marks citations and highlighted passages. Inter is used for all text, with tabular figures for numbers, scores, and latencies. Shared components in `frontend/src/components/ui/` keep buttons, inputs, badges, tooltips, cards, empty states, skeletons, and toasts consistent. [Frontend source](frontend/src/) · [Theme styles](frontend/src/styles.css)
+PolicyDesk RAG uses React, Vite, strict TypeScript, Tailwind, TanStack Query, and Motion for login, signup, Ask, Documents, and Insights. The interface uses a forest-green rail next to a flat, neutral workspace, with light and dark themes. The top bar shares the page background, its title starts at the same 32-pixel gutter as the page content, and the rail header is the same 64-pixel height, so their bottom borders form one line. Green marks primary actions, the active page, and focus; sand marks citations and highlighted passages. Inter is used for all text, with tabular figures for numbers, scores, and latencies. Shared components in `frontend/src/components/ui/` keep buttons, inputs, badges, tooltips, cards, empty states, skeletons, toasts, and the confirmation dialog consistent. One `ConfirmDialog` handles sign-out and document deletion: a native modal with a blurred backdrop over the whole window, focus kept inside, Esc to cancel, and focus returned to the button that opened it. [Frontend source](frontend/src/) · [Theme styles](frontend/src/styles.css)
 
 ### Why
 
@@ -393,18 +421,29 @@ The richer client adds front-end state and bundle dependencies. SSE gives useful
 
 ### Choice
 
-The current suite collected and passed **117 cases**, including parametrized cases. Unit tests work on isolated components, corpus fixtures, or mocked transport. ASGI API tests use real PostgreSQL and replace embeddings and LLM calls with deterministic clients. [Test suite](tests/)
+The current suite collected and passed **192 cases**, including parametrized cases. Unit tests work on isolated components, corpus fixtures, or mocked transport. ASGI API tests use real PostgreSQL and replace embeddings and LLM calls with deterministic clients. [Test suite](tests/)
 
 | Test file | Cases | Coverage |
 | --- | ---: | --- |
 | `api/test_ask_api.py` | 15 | Answers, refusals, SSE, metrics, request limits, and provider fallback |
-| `api/test_auth_api.py` | 13 | Signup, login, JWT failures, per-owner access, and recent metrics |
+| `api/test_auth_api.py` | 19 | Signup, login, JWT failures, per-owner access, password limits, login timing, and email normalization |
 | `api/test_documents_api.py` | 11 | Upload, sample loading, duplicates, invalid files, list, and cascading deletion |
+| `api/test_security_api.py` | 9 | Document and daily question limits, ZIP bomb and 301-page uploads, extraction timeout, and security headers on the API and the docs pages |
+| `api/test_startup.py` | 1 | Startup without a reachable database |
 | `unit/test_chunking.py` | 16 | Fixed and structure boundaries, overlap, short chunks, tables, and metadata |
+| `unit/test_cors.py` | 8 | Origin parsing, preflight rules, and unknown origins |
+| `unit/test_database_url.py` | 7 | Neon and pooler URL handling |
+| `unit/test_deployment_checks.py` | 5 | Warnings for settings that cannot work on Vercel |
+| `unit/test_entrypoint.py` | 2 | Vercel entry point and root redirect |
 | `unit/test_eval_metrics.py` | 7 | Retrieval metrics, judge input and parsing, provider retry delay |
 | `unit/test_extractors.py` | 9 | Corpus formats, tables, metadata, hidden Word runs, and failures |
 | `unit/test_guardrails.py` | 30 | Input patterns, output blocking, and citation normalization |
+| `unit/test_jina_embeddings.py` | 11 | Jina requests, batching, validation, retries, and health |
+| `unit/test_llm_fallback.py` | 5 | Provider order and fallback |
+| `unit/test_rate_limits.py` | 4 | Client address behind a proxy |
 | `unit/test_retrieval.py` | 2 | RRF and ordered citation assignment |
+| `unit/test_security_settings.py` | 6 | Weak JWT secrets, token lifetime, limit defaults, and CORS wildcards |
+| `unit/test_upload_hardening.py` | 11 | ZIP bomb, archive size, member count and path checks, and the PDF page limit |
 | `unit/test_validation.py` | 12 | Filenames, signatures, and sizes |
 | `unit/test_version_context.py` | 2 | Header extraction and escaped prompt context |
 

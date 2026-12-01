@@ -7,10 +7,13 @@ from typing import Final, Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PUBLIC_OWNER_ID: Final = "public"
+# The placeholder from .env.example. It is public, so it can never sign tokens.
+EXAMPLE_SIGNING_KEY: Final = "change_me_to_a_long_random_string"
+MIN_SIGNING_KEY_CHARS: Final = 32
 _LOCAL_HOSTS: Final = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})
 # The relevance gate measured for jina-embeddings-v3; see EVAL.md.
 _JINA_MIN_SIMILARITY: Final = 0.314
@@ -99,7 +102,7 @@ class Settings(BaseSettings):
     llm_max_tokens: int = 400
     jwt_secret: SecretStr
     jwt_algorithm: Literal["HS256"] = "HS256"
-    jwt_expire_minutes: int = Field(default=720, gt=0)
+    jwt_expire_minutes: int = Field(default=240, gt=0)
 
     chunk_strategy: Literal["fixed", "structure"] = "structure"
     chunk_size_words: int = 120
@@ -115,9 +118,17 @@ class Settings(BaseSettings):
     rate_limit_ask: str = "20/minute"
     rate_limit_upload: str = "30/minute"
     rate_limit_login: str = "10/minute"
-    # Signup hashes with bcrypt and samples spend embedding tokens, so both are throttled.
-    rate_limit_signup: str = "5/minute;20/hour"
+    # Samples spend embedding tokens, so they are throttled per client.
     rate_limit_samples: str = "3/minute;10/hour"
+    # Abuse limits for the public demo. The rate limits above and the signup limit are kept in
+    # memory per serverless instance. The document and daily question limits are counted in the
+    # database, so they hold across instances.
+    max_documents_per_user: int = Field(default=50, gt=0)
+    max_asks_per_user_per_day: int = Field(default=100, gt=0)
+    # Each signup runs bcrypt, so account creation is limited per client address.
+    max_signups_per_ip_per_hour: int = Field(default=5, gt=0)
+    # Parsing runs in a worker thread. A file that takes longer is rejected.
+    extraction_timeout_seconds: float = Field(default=60.0, gt=0)
     # Vercel overwrites X-Forwarded-For with the caller's address, so trust it only there.
     trust_forwarded_for: bool = Field(default_factory=running_on_vercel)
     # Groq free tier. Set actual prices for paid tiers.
@@ -130,6 +141,25 @@ class Settings(BaseSettings):
     # Comma-separated browser origins, for example the local and deployed frontends.
     cors_origins: str = "http://localhost:5173"
 
+    @field_validator("jwt_secret")
+    @classmethod
+    def reject_weak_signing_key(cls, key: SecretStr) -> SecretStr:
+        """Refuse to start with a short or public signing key. The value is never echoed."""
+
+        value = key.get_secret_value()
+        if value.strip() == EXAMPLE_SIGNING_KEY or len(value) < MIN_SIGNING_KEY_CHARS:
+            raise ValueError(
+                f"JWT_SECRET must be a private random value of at least {MIN_SIGNING_KEY_CHARS} "
+                "characters, not the example from .env.example."
+            )
+        return key
+
+    @property
+    def signup_rate_limit(self) -> str:
+        """Return the slowapi rule for MAX_SIGNUPS_PER_IP_PER_HOUR."""
+
+        return f"{self.max_signups_per_ip_per_hour}/hour"
+
     @property
     def max_upload_bytes(self) -> int:
         """Return the configured upload limit in bytes."""
@@ -138,10 +168,17 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        """Split the configured origins, ignoring blanks and trailing slashes."""
+        """Split the configured origins, ignoring blanks, trailing slashes, and wildcards.
 
+        Only exact http(s) origins are allowed. A "*" entry is dropped, so a typo cannot open
+        the API to every website.
+        """
+
+        origins = (origin.strip().rstrip("/") for origin in self.cors_origins.split(","))
         return [
-            origin.strip().rstrip("/") for origin in self.cors_origins.split(",") if origin.strip()
+            origin
+            for origin in origins
+            if origin.startswith(("https://", "http://")) and "*" not in origin
         ]
 
     @property

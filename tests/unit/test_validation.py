@@ -18,7 +18,7 @@ def upload_settings() -> Settings:
         postgres_db="test",
         database_url="postgresql+asyncpg://localhost/test",
         groq_api_key="test",
-        jwt_secret="test",
+        jwt_secret="test-jwt-secret-of-at-least-32-chars",
         max_upload_mb=1,
     )
 

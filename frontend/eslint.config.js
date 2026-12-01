@@ -16,6 +16,17 @@ export default tseslint.config(
       'react-hooks/exhaustive-deps': 'error',
       'react-refresh/only-export-components': 'error',
       'no-console': 'error',
+      // Answers, sources, and filenames are untrusted text. React escapes it; nothing may bypass that.
+      // (eslint-plugin-react's react/no-danger is not installed, so these core rules do the same job.)
+      'no-eval': 'error',
+      'no-implied-eval': 'error',
+      'no-new-func': 'error',
+      'no-restricted-syntax': ['error',
+        { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']", message: 'Render text through React instead of injecting HTML.' },
+        { selector: 'MemberExpression[property.name=/^(innerHTML|outerHTML)$/]', message: 'Use textContent or React instead of HTML strings.' },
+        { selector: "CallExpression[callee.property.name='insertAdjacentHTML']", message: 'Use React instead of HTML strings.' },
+        { selector: "CallExpression[callee.object.name='document'][callee.property.name=/^write(ln)?$/]", message: 'Do not write HTML into the document.' },
+      ],
     },
   },
 )

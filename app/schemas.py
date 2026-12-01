@@ -31,20 +31,38 @@ _DOMAIN_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 _EMAIL_ADDRESS = re.compile(
     rf"{_EMAIL_ATOM}(?:\.{_EMAIL_ATOM})*@(?:{_DOMAIN_LABEL}\.)+{_DOMAIN_LABEL}"
 )
+MIN_PASSWORD_CHARS = 8
+MAX_PASSWORD_CHARS = 128
+# bcrypt ignores everything after 72 bytes, so longer passwords are refused, not truncated.
+MAX_PASSWORD_BYTES = 72
+
+
+_PASSWORD_SCHEMA = {"minLength": MIN_PASSWORD_CHARS, "maxLength": MAX_PASSWORD_CHARS}
+
+
+def _normalize_email(value: object) -> object:
+    return value.strip().lower() if isinstance(value, str) else value
+
+
+def _check_password_length(password: SecretStr) -> SecretStr:
+    if len(password.get_secret_value()) > MAX_PASSWORD_CHARS:
+        raise ValueError(f"Password must be at most {MAX_PASSWORD_CHARS} characters.")
+    return password
 
 
 class SignupRequest(BaseModel):
     """Accept a normalized email and a password suitable for bcrypt."""
 
     email: str = Field(max_length=254, json_schema_extra={"format": "email"})
-    password: SecretStr = Field(min_length=8)
+    # Lengths are checked in the validator below, so the error messages can be written plainly.
+    password: SecretStr = Field(json_schema_extra=_PASSWORD_SCHEMA)
 
     @field_validator("email", mode="before")
     @classmethod
     def normalize_email(cls, value: object) -> object:
         """Trim and lowercase a string email before validation."""
 
-        return value.strip().lower() if isinstance(value, str) else value
+        return _normalize_email(value)
 
     @field_validator("email")
     @classmethod
@@ -58,18 +76,38 @@ class SignupRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def validate_password_bytes(cls, password: SecretStr) -> SecretStr:
-        """Prevent silent truncation at bcrypt's UTF-8 byte limit."""
+        """Check the length, and prevent silent truncation at bcrypt's UTF-8 byte limit."""
 
-        if len(password.get_secret_value().encode("utf-8")) > 72:
-            raise ValueError("Password must be at most 72 UTF-8 bytes.")
+        if len(password.get_secret_value()) < MIN_PASSWORD_CHARS:
+            raise ValueError(f"Password must be at least {MIN_PASSWORD_CHARS} characters.")
+        _check_password_length(password)
+        if len(password.get_secret_value().encode("utf-8")) > MAX_PASSWORD_BYTES:
+            raise ValueError(
+                f"Password is too long: it must be at most {MAX_PASSWORD_BYTES} bytes in UTF-8. "
+                "Accented letters and symbols count as 2 to 4 bytes each."
+            )
         return password
 
 
 class LoginRequest(BaseModel):
-    """Accept credentials for a login attempt."""
+    """Accept credentials for a login attempt, normalizing the email like signup does."""
 
-    email: str
-    password: SecretStr
+    email: str = Field(max_length=254)
+    password: SecretStr = Field(json_schema_extra={"maxLength": MAX_PASSWORD_CHARS})
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, value: object) -> object:
+        """Trim and lowercase a string email before lookup."""
+
+        return _normalize_email(value)
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_length(cls, password: SecretStr) -> SecretStr:
+        """Bound the input before it reaches bcrypt."""
+
+        return _check_password_length(password)
 
 
 class UserOut(BaseModel):

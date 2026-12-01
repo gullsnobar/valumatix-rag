@@ -49,6 +49,6 @@ def test_trust_defaults_to_running_on_vercel(
         _env_file=None,
         database_url="postgresql+asyncpg://localhost/test",
         groq_api_key="test",
-        jwt_secret="test",
+        jwt_secret="test-jwt-secret-of-at-least-32-chars",
     )
     assert settings.trust_forwarded_for is expected

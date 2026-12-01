@@ -141,9 +141,9 @@ Backend settings load from the repository-root `.env` or the process environment
 | `GUARD_MODEL` | `meta-llama/llama-prompt-guard-2-86m` | Optional model-based injection check |
 | `LLM_MAX_TOKENS` | `400` | Answer generation output cap |
 | `LLM_TEMPERATURE` | `0.1` | Answer generation sampling temperature |
-| `JWT_SECRET` | Required, **Secret** | Private JWT signing key of at least 32 UTF-8 bytes. The example key is rejected |
+| `JWT_SECRET` | Required, **Secret** | Private JWT signing key of at least 32 characters. The service refuses to start with a shorter key or the example key |
 | `JWT_ALGORITHM` | `HS256` | Supported signing algorithm |
-| `JWT_EXPIRE_MINUTES` | `720` | Access token lifetime in minutes |
+| `JWT_EXPIRE_MINUTES` | `240` | Access token lifetime in minutes |
 | `CHUNK_STRATEGY` | `structure` | Upload splitting mode, `structure` or `fixed` |
 | `CHUNK_SIZE_WORDS` | `120` | Fixed window size and structure target |
 | `CHUNK_OVERLAP_WORDS` | `25` | Fixed window overlap |
@@ -157,8 +157,11 @@ Backend settings load from the repository-root `.env` or the process environment
 | `RATE_LIMIT_ASK` | `20/minute` | Per-client limit shared by both ask routes |
 | `RATE_LIMIT_UPLOAD` | `30/minute` | Per-client document upload limit |
 | `RATE_LIMIT_LOGIN` | `10/minute` | Per-client login limit |
-| `RATE_LIMIT_SIGNUP` | `5/minute;20/hour` | Per-client signup limit, because each signup runs bcrypt |
+| `MAX_SIGNUPS_PER_IP_PER_HOUR` | `5` | Accounts one client address can create per hour, because each signup runs bcrypt (`429 rate_limited`) |
 | `RATE_LIMIT_SAMPLES` | `3/minute;10/hour` | Per-client sample loading limit, because it spends embedding tokens |
+| `MAX_DOCUMENTS_PER_USER` | `50` | Documents one account can store (`409 document_limit_reached`). Sample loading is refused at the limit |
+| `MAX_ASKS_PER_USER_PER_DAY` | `100` | Questions one account can ask in any 24 hours, counted in the database (`429 daily_limit_reached`) |
+| `EXTRACTION_TIMEOUT_SECONDS` | `60` | Longest time spent parsing one upload (`400 extraction_timeout`) |
 | `TRUST_FORWARDED_FOR` | `true` on Vercel, otherwise `false` | Identify rate-limited clients by `X-Forwarded-For`. Enable only behind a proxy that overwrites the header |
 | `COST_PER_MILLION_INPUT_TOKENS` | `0.0` | USD rate used to estimate prompt cost |
 | `COST_PER_MILLION_OUTPUT_TOKENS` | `0.0` | USD rate used to estimate completion cost |
@@ -166,7 +169,7 @@ Backend settings load from the repository-root `.env` or the process environment
 | `HTTP_TIMEOUT_SECONDS` | `30.0` | Timeout passed to provider HTTP clients |
 | `HTTP_MAX_RETRIES` | `3` | Total attempts under the transient-error retry policy |
 | `DATABASE_TIMEOUT_SECONDS` | `30.0` | Pool, connection, and command timeout |
-| `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated permitted browser origins |
+| `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated exact browser origins. Wildcards are ignored |
 | `VITE_API_URL` | `http://127.0.0.1:8000` in `frontend/.env.development` | Frontend API origin. Production builds fail without it |
 
 ## Running the service

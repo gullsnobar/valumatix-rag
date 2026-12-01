@@ -5,6 +5,7 @@ import traceback
 from collections.abc import AsyncIterator
 from contextlib import aclosing
 from dataclasses import asdict
+from datetime import timedelta
 from time import perf_counter
 from typing import cast
 
@@ -15,10 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
 from app.db import AskLog, SessionFactory
-from app.errors import ExternalServiceError, RagServiceError
+from app.errors import DailyLimitReachedError, ExternalServiceError, RagServiceError
 from app.graph import State, build_graph
 from app.llm_client import ChatClient, EmbeddingClient
-from app.repository import insert_ask_log
+from app.repository import count_asks_since, insert_ask_log
 from app.schemas import (
     AskRequest,
     AskResponse,
@@ -29,6 +30,18 @@ from app.schemas import (
 )
 
 logger = logging.getLogger(__name__)
+_QUOTA_WINDOW = timedelta(days=1)
+
+
+async def enforce_daily_ask_limit(session: AsyncSession, owner_id: str, settings: Settings) -> None:
+    """Refuse a question once the owner asked the daily maximum in the last 24 hours.
+
+    The count comes from ask_logs in the database, so it holds across serverless instances.
+    """
+
+    limit = settings.max_asks_per_user_per_day
+    if await count_asks_since(session, owner_id, _QUOTA_WINDOW) >= limit:
+        raise DailyLimitReachedError(limit)
 
 
 class AskService:

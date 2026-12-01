@@ -16,10 +16,11 @@ import { useSampleDocuments } from '../hooks/useSampleDocuments.ts'
 import { useUploadQueue } from '../hooks/useUploadQueue.ts'
 import { Brand } from './Brand.tsx'
 import { HowItWorks } from './HowItWorks.tsx'
-import { ProfileMenu, SignOutDialog } from './ProfileMenu.tsx'
+import { ProfileMenu } from './ProfileMenu.tsx'
 import { SlideOver } from './SlideOver.tsx'
 import { ThemeControl } from './ThemeControl.tsx'
 import { Button } from './ui/Button.tsx'
+import { ConfirmDialog } from './ui/ConfirmDialog.tsx'
 import { Skeleton } from './ui/Skeleton.tsx'
 import { Toast } from './ui/Toast.tsx'
 
@@ -105,13 +106,18 @@ export function AppShell({ user }: { user: UserOut }) {
   }
 
   function railContents(collapsed: boolean, canCollapse: boolean) {
+    const toggle = canCollapse && <Button variant="ghost" size="sm" className="rail-toggle"
+      icon={collapsed ? PanelLeftOpen : PanelLeftClose} aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+      aria-expanded={!collapsed} title={collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={toggleRail} />
     return <div className={'rail-content' + (collapsed ? ' rail-collapsed' : '')}>
-      <Link to="/" className="rail-brand" aria-label="PolicyDesk RAG" title={collapsed ? 'PolicyDesk RAG' : undefined}
-        onClick={closeDrawer}><Brand /></Link>
-      {canCollapse && <Button variant="ghost" size="sm" className="rail-toggle"
-        icon={collapsed ? PanelLeftOpen : PanelLeftClose} aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-        aria-expanded={!collapsed} title={collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={toggleRail} />}
+      {/* 64px, like the top bar, so both bottom borders form one line. */}
+      <div className="rail-header">
+        <Link to="/" className="rail-brand" aria-label="PolicyDesk RAG" title={collapsed ? 'PolicyDesk RAG' : undefined}
+          onClick={closeDrawer}><Brand /></Link>
+        {!collapsed && toggle}
+      </div>
       <div className="rail-main">
+        {collapsed && toggle}
         <nav className="rail-links" aria-label="Main navigation">
           {navigation.map(({ path, label, Icon }) => <NavLink key={path} to={path} end onClick={closeDrawer}
             title={collapsed ? label : undefined} aria-label={label + (path === '/documents' && documents.data
@@ -156,7 +162,7 @@ export function AppShell({ user }: { user: UserOut }) {
       </motion.aside>}
       <div className="workspace">
         <header className="top-bar">
-          <div className="page-container top-bar-inner">
+          <div className="top-bar-inner">
             {mobile && <Button variant="ghost" icon={Menu} aria-label="Open navigation"
               aria-expanded={drawer === 'navigation'} aria-controls={drawer === 'navigation' ? 'mobile-navigation' : undefined}
               onClick={() => { setProfileOpen(false); setDrawer('navigation') }} />}
@@ -184,10 +190,12 @@ export function AppShell({ user }: { user: UserOut }) {
         footer={drawer === 'guide' && <Button variant="primary" onClick={closeDrawer}>Got it</Button>}>
         {drawer === 'guide' ? <HowItWorks chooseQuestion={chooseQuestion} /> : railContents(false, false)}
       </SlideOver>
-      {signOut && <SignOutDialog trigger={signOut.trigger} close={() => setSignOut(null)} confirm={() => {
-        void navigate('/login', { replace: true, state: { message: 'You have been signed out of PolicyDesk RAG.' } })
-        logout()
-      }} />}
+      {signOut && <ConfirmDialog title="Sign out of PolicyDesk RAG?"
+        description="You'll need to sign in again to ask questions or manage documents."
+        confirmLabel="Sign out" returnFocusTo={signOut.trigger} onClose={() => setSignOut(null)} onConfirm={() => {
+          void navigate('/login', { replace: true, state: { message: 'You have been signed out of PolicyDesk RAG.' } })
+          logout()
+        }} />}
       {notice && <Toast notice={notice} dismiss={() => setNotice(null)} />}
     </div>
   )

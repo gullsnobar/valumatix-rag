@@ -17,8 +17,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     retry: false,
   })
 
+  // Sign-out and every 401 remove the token (see api/session.ts). Drop all cached data with it,
+  // so nothing from the previous account stays in memory.
   useEffect(() => {
-    if (!token) client.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'health' })
+    if (token) return
+    void client.cancelQueries()
+    client.clear()
   }, [client, token])
 
   async function authenticate(mode: 'login' | 'signup', credentials: Credentials, signal?: AbortSignal) {

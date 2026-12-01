@@ -48,6 +48,49 @@ class FileTooLargeError(RagServiceError):
     error_code = "file_too_large"
 
 
+class TooManyPagesError(RagServiceError):
+    """Indicate that a PDF has more pages than the service will parse."""
+
+    status_code = 400
+    error_code = "too_many_pages"
+
+
+class ExtractionTimeoutError(RagServiceError):
+    """Indicate that text extraction took longer than the configured limit."""
+
+    status_code = 400
+    error_code = "extraction_timeout"
+
+
+class DocumentLimitReachedError(RagServiceError):
+    """Indicate that the owner already stores the maximum number of documents."""
+
+    status_code = 409
+    error_code = "document_limit_reached"
+
+    def __init__(self, limit: int) -> None:
+        """Explain the limit and how to make room."""
+
+        super().__init__(
+            f"You have reached the limit of {limit} documents. Delete a document to add another."
+        )
+
+
+class DailyLimitReachedError(RagServiceError):
+    """Indicate that the owner used the daily question quota."""
+
+    status_code = 429
+    error_code = "daily_limit_reached"
+
+    def __init__(self, limit: int) -> None:
+        """Explain the quota and when questions become available again."""
+
+        super().__init__(
+            f"You have asked {limit} questions in the last 24 hours, which is the daily limit. "
+            "Please try again later."
+        )
+
+
 class DuplicateDocumentError(RagServiceError):
     """Identify the document that already contains the same bytes."""
 

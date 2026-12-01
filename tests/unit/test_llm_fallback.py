@@ -17,7 +17,7 @@ def _settings(fallback_provider: str) -> Settings:
         _env_file=None,
         database_url="postgresql+asyncpg://localhost/test",
         groq_api_key="test-key",
-        jwt_secret="test",
+        jwt_secret="test-jwt-secret-of-at-least-32-chars",
         groq_base_url="https://groq.test/openai/v1",
         ollama_base_url="http://ollama.test",
         llm_model="openai/gpt-oss-20b",
@@ -134,7 +134,7 @@ async def test_ollama_fallback_is_the_default(monkeypatch: pytest.MonkeyPatch) -
         _env_file=None,
         database_url="postgresql+asyncpg://localhost/test",
         groq_api_key="test-key",
-        jwt_secret="test",
+        jwt_secret="test-jwt-secret-of-at-least-32-chars",
         groq_base_url="https://groq.test/openai/v1",
         ollama_base_url="http://ollama.test",
     )
