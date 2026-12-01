@@ -12,7 +12,7 @@ def _settings(cors_origins: str) -> Settings:
         _env_file=None,
         database_url="postgresql+asyncpg://localhost/test",
         groq_api_key="test",
-        jwt_secret="test",
+        jwt_secret="test-jwt-secret-of-at-least-32-chars",
         cors_origins=cors_origins,
     )
 
@@ -57,3 +57,47 @@ async def test_preflight_uses_configured_origins(origin: str) -> None:
     allowed = origin in get_settings().cors_origin_list
     assert (response.headers.get("access-control-allow-origin") == origin) is allowed
     assert response.status_code == (200 if allowed else 400)
+
+
+async def test_unknown_origin_is_never_granted() -> None:
+    """Never grant an origin that is not in CORS_ORIGINS, so the browser blocks the read."""
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        response = await client.get("/limits", headers={"Origin": "https://evil.example"})
+    assert response.status_code == 200
+    assert "access-control-allow-origin" not in response.headers
+    assert "access-control-allow-credentials" not in response.headers
+
+
+async def test_preflight_allows_only_the_headers_and_methods_the_client_uses() -> None:
+    """Refuse other request headers and never allow credentialed requests."""
+
+    origin = get_settings().cors_origin_list[0]
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        allowed = await client.options(
+            "/documents/1",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "DELETE",
+                "Access-Control-Request-Headers": "authorization",
+            },
+        )
+        custom_header = await client.options(
+            "/ask",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "x-custom-header",
+            },
+        )
+        put = await client.options(
+            "/ask", headers={"Origin": origin, "Access-Control-Request-Method": "PUT"}
+        )
+    assert allowed.status_code == 200
+    assert "access-control-allow-credentials" not in allowed.headers
+    methods = {item.strip() for item in allowed.headers["access-control-allow-methods"].split(",")}
+    assert methods == {"GET", "POST", "DELETE", "OPTIONS"}
+    assert custom_header.status_code == 400
+    assert put.status_code == 400

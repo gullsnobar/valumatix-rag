@@ -47,7 +47,7 @@ def chunk_settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
         postgres_db="test",
         database_url="postgresql://test:test-db-password@localhost/test",
         groq_api_key="test-groq-key",
-        jwt_secret="test-jwt-secret",
+        jwt_secret="test-jwt-secret-of-at-least-32-chars",
         chunk_strategy="structure",
     )
 
@@ -256,5 +256,5 @@ def test_chunk_document_respects_configured_strategy(chunk_settings: Settings) -
 def test_settings_repr_hides_credentials(chunk_settings: Settings) -> None:
     """Keep key, token, and database credential values out of settings reprs."""
 
-    for secret in ("test-groq-key", "test-jwt-secret", "test-db-password"):
+    for secret in ("test-groq-key", "test-jwt-secret-of-at-least-32-chars", "test-db-password"):
         assert secret not in repr(chunk_settings)

@@ -18,7 +18,7 @@ from slowapi.util import get_remote_address
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.asking import AskService
+from app.asking import AskService, enforce_daily_ask_limit
 from app.auth import current_user, get_owner_id, login_user, register_user
 from app.config import Settings, deployment_problems, get_settings
 from app.db import engine, ensure_schema, get_session
@@ -51,6 +51,7 @@ from app.schemas import (
     SignupRequest,
     UserOut,
 )
+from app.security import SecurityHeadersMiddleware
 
 logger = logging.getLogger(__name__)
 
@@ -122,11 +123,35 @@ async def service_error(request: Request, exc: RagServiceError) -> JSONResponse:
     return response
 
 
+# Pydantic messages for these checks state the rule, never the submitted value.
+_DESCRIBED_ERRORS = frozenset(
+    {"missing", "string_too_short", "string_too_long", "greater_than_equal", "less_than_equal"}
+)
+
+
+def _validation_message(exc: RequestValidationError) -> str:
+    """Explain the first problem without echoing the submitted value.
+
+    Messages written by this service's own validators are shown as they are. Length and range
+    errors name the field and the rule. Anything else gets a generic message.
+    """
+
+    for error in exc.errors():
+        if error.get("type") == "value_error":
+            cause = error.get("ctx", {}).get("error")
+            if isinstance(cause, ValueError) and str(cause):
+                return str(cause)
+        if error.get("type") in _DESCRIBED_ERRORS:
+            field = str(error["loc"][-1]).replace("_", " ").capitalize()
+            return f"{field}: {error['msg'][0].lower()}{error['msg'][1:]}."
+    return "Request validation failed."
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     """Respond with a stable validation error without echoing invalid inputs."""
 
-    return _error_response(request, 422, "validation_error", "Request validation failed.")
+    return _error_response(request, 422, "validation_error", _validation_message(exc))
 
 
 @app.exception_handler(RateLimitExceeded)
@@ -158,14 +183,19 @@ async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
     return _error_response(request, 500, "internal_error", "An unexpected error occurred.")
 
 
+# Only the exact origins in CORS_ORIGINS. Tokens travel in the Authorization header, never in
+# cookies, so credentialed requests stay disabled.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_origin_list,
-    allow_methods=["GET", "POST", "DELETE"],
-    allow_headers=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
     expose_headers=["X-Request-ID", "WWW-Authenticate"],
 )
 app.add_middleware(RequestIdMiddleware, on_error=unexpected_error)
+# Added last so it is the outermost layer and also covers CORS and error responses.
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 Owner = Annotated[str, Depends(get_owner_id)]
@@ -183,9 +213,19 @@ _UNAUTHORIZED = {"model": ErrorResponse, "description": "A valid bearer token is
 _DOCUMENT_RESPONSES = {**_COMMON_RESPONSES, 401: _UNAUTHORIZED}
 _NOT_FOUND = {"model": ErrorResponse, "description": "The document was not found."}
 _RATE_LIMIT = {"model": ErrorResponse, "description": "The request rate exceeded the limit."}
+_DOCUMENT_LIMIT = {
+    "model": ErrorResponse,
+    "description": "The owner already stores the maximum number of documents.",
+}
 _ASK_RESPONSES = {
     **_DOCUMENT_RESPONSES,
-    429: _RATE_LIMIT,
+    429: {
+        "model": ErrorResponse,
+        "description": (
+            "Too many requests (rate_limited), or the daily question quota is used up "
+            "(daily_limit_reached)."
+        ),
+    },
     503: {
         "model": ErrorResponse,
         "description": "A required dependency is unavailable.",
@@ -204,7 +244,7 @@ _ASK_RESPONSES = {
 }
 
 
-def get_ask_service(
+async def get_ask_service(
     request: Request,
     session: Session,
     embedder: Embedder,
@@ -212,8 +252,12 @@ def get_ask_service(
     settings: ServiceSettings,
     owner_id: Owner,
 ) -> AskService:
-    """Assemble request-scoped dependencies for both ask routes."""
+    """Check the daily quota, then assemble request-scoped dependencies for both ask routes.
 
+    The check runs before the stream starts, so /ask/stream can still answer with a JSON 429.
+    """
+
+    await enforce_daily_ask_limit(session, owner_id, settings)
     return AskService(session, embedder, chat, settings, owner_id, request.state.request_id)
 
 
@@ -232,7 +276,7 @@ Asking = Annotated[AskService, Depends(get_ask_service)]
         429: _RATE_LIMIT,
     },
 )
-@limiter.limit(lambda: get_settings().rate_limit_signup)
+@limiter.limit(lambda: get_settings().signup_rate_limit)
 async def signup(request: Request, credentials: SignupRequest, session: Session) -> AuthResponse:
     """Create an account and return its session credentials."""
 
@@ -278,8 +322,20 @@ async def me(session: Session, owner_id: Owner) -> UserOut:
     description="Extract, chunk, and embed a supported file, then store it for the current owner.",
     responses={
         **_DOCUMENT_RESPONSES,
-        400: {"model": ErrorResponse, "description": "Empty, corrupt, or textless file."},
-        409: {"model": ErrorResponse, "description": "The owner already uploaded this file."},
+        400: {
+            "model": ErrorResponse,
+            "description": (
+                "Empty, corrupt, unsafe, or textless file, a PDF over the page limit "
+                "(too_many_pages), or extraction that took too long (extraction_timeout)."
+            ),
+        },
+        409: {
+            "model": ErrorResponse,
+            "description": (
+                "The owner already uploaded this file (duplicate_document), or stores the "
+                "maximum number of documents (document_limit_reached)."
+            ),
+        },
         413: {"model": ErrorResponse, "description": "The upload exceeds the size limit."},
         415: {"model": ErrorResponse, "description": "The file extension is unsupported."},
         429: _RATE_LIMIT,
@@ -312,7 +368,7 @@ async def upload_document(
         "Files are processed sequentially. Existing duplicates are counted and skipped, "
         "and each rejected file is returned with its reason."
     ),
-    responses={**_DOCUMENT_RESPONSES, 429: _RATE_LIMIT},
+    responses={**_DOCUMENT_RESPONSES, 409: _DOCUMENT_LIMIT, 429: _RATE_LIMIT},
 )
 @limiter.limit(lambda: get_settings().rate_limit_samples)
 async def add_samples(

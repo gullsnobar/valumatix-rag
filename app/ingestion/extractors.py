@@ -6,9 +6,10 @@ import io
 import logging
 import re
 import unicodedata
+import zipfile
 from collections.abc import Iterable
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import pymupdf
 import pymupdf4llm
@@ -22,12 +23,20 @@ from pptx import Presentation
 from app.errors import (
     CorruptFileError,
     NoExtractableTextError,
+    RagServiceError,
+    TooManyPagesError,
     UnsupportedFileTypeError,
 )
 
 LOGGER = logging.getLogger(__name__)
 
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".pptx", ".md", ".txt"}
+MAX_PDF_PAGES = 300
+# DOCX and PPTX files are ZIP archives. These bounds stop decompression bombs before parsing.
+MAX_ARCHIVE_MEMBERS = 2_000
+MAX_ARCHIVE_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
+MAX_ARCHIVE_MEMBER_BYTES = 25 * 1024 * 1024
+_OFFICE_EXTENSIONS = {".docx", ".pptx"}
 
 _MARKDOWN_HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*$", re.MULTILINE)
 _DOCX_HEADING_LEVEL = re.compile(r"^Heading\s+(\d+)", re.IGNORECASE)
@@ -75,8 +84,12 @@ def extract_document(data: bytes, filename: str) -> ExtractedDocument:
         ".txt": _extract_text,
     }
 
+    if extension in _OFFICE_EXTENSIONS:
+        check_office_archive(data)
     try:
         raw_sections, warnings = extractors[extension](data, filename)
+    except RagServiceError:
+        raise
     except Exception as exc:
         raise CorruptFileError(f"Could not parse {filename}.") from exc
 
@@ -107,6 +120,32 @@ def extract_document(data: bytes, filename: str) -> ExtractedDocument:
     return document
 
 
+def check_office_archive(data: bytes) -> None:
+    """Reject a DOCX or PPTX whose ZIP structure is unsafe to open.
+
+    The declared sizes are trusted because Python's zipfile never returns more bytes than a
+    member declares, so a member that understates its size cannot inflate past the check.
+    """
+
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            members = archive.infolist()
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, ValueError):
+        raise CorruptFileError("The file is not a valid Office document.") from None
+    if len(members) > MAX_ARCHIVE_MEMBERS:
+        raise CorruptFileError("The document contains too many internal files.")
+    total = 0
+    for member in members:
+        name = member.filename
+        if name.startswith(("/", "\\")) or PureWindowsPath(name).drive or ".." in name:
+            raise CorruptFileError("The document contains an unsafe internal path.")
+        if member.file_size > MAX_ARCHIVE_MEMBER_BYTES:
+            raise CorruptFileError("The document contains a part that is too large to unpack.")
+        total += member.file_size
+    if total > MAX_ARCHIVE_UNCOMPRESSED_BYTES:
+        raise CorruptFileError("The document is too large to unpack.")
+
+
 def _normalize_text(text: str) -> str:
     normalized = unicodedata.normalize("NFKC", text)
     normalized = normalized.replace("\x00", "")
@@ -119,6 +158,8 @@ def _normalize_text(text: str) -> str:
 def _extract_pdf(data: bytes, filename: str) -> tuple[list[ExtractedSection], list[str]]:
     sections: list[ExtractedSection] = []
     with pymupdf.open(stream=data, filetype="pdf") as document:
+        if document.page_count > MAX_PDF_PAGES:
+            raise TooManyPagesError(f"PDFs can have at most {MAX_PDF_PAGES} pages.")
         for page_index, page in enumerate(document):
             try:
                 chunks = pymupdf4llm.to_markdown(

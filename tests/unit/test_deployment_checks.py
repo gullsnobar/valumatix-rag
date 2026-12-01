@@ -13,7 +13,7 @@ def _settings(**values: object) -> Settings:
     defaults: dict[str, object] = {
         "database_url": "postgresql+asyncpg://rag:change_me@localhost:5433/rag",
         "groq_api_key": "test",
-        "jwt_secret": "test",
+        "jwt_secret": "test-jwt-secret-of-at-least-32-chars",
     }
     return Settings(_env_file=None, **{**defaults, **values})
 

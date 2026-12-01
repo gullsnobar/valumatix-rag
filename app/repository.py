@@ -62,6 +62,30 @@ async def get_document_by_hash(
         )
 
 
+async def count_documents(session: AsyncSession, owner_id: str) -> int:
+    """Count one owner's documents inside the caller's transaction."""
+
+    with database_errors():
+        total = await session.scalar(
+            select(func.count()).select_from(Document).where(Document.owner_id == owner_id)
+        )
+    return total or 0
+
+
+async def count_asks_since(session: AsyncSession, owner_id: str, window: timedelta) -> int:
+    """Count one owner's logged questions in a trailing window, using the owner/time index."""
+
+    statement = (
+        select(func.count())
+        .select_from(AskLog)
+        .where(AskLog.owner_id == owner_id, AskLog.created_at >= func.now() - window)
+    )
+    with database_errors():
+        async with session.begin():
+            total = await session.scalar(statement)
+    return total or 0
+
+
 async def create_document_with_chunks(
     session: AsyncSession,
     *,

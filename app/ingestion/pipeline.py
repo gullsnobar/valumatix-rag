@@ -12,12 +12,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
 from app.db import Document, database_errors
-from app.errors import DuplicateDocumentError, ExternalServiceError, RagServiceError
+from app.errors import (
+    DocumentLimitReachedError,
+    DuplicateDocumentError,
+    ExternalServiceError,
+    ExtractionTimeoutError,
+    RagServiceError,
+)
 from app.ingestion.chunking import chunk_document
 from app.ingestion.extractors import ExtractedDocument, extract_document
 from app.ingestion.validation import compute_sha256, sanitize_filename, validate_upload
 from app.llm_client import EmbeddingClient
-from app.repository import create_document_with_chunks, get_document_by_hash
+from app.repository import count_documents, create_document_with_chunks, get_document_by_hash
 from app.schemas import RejectedSampleOut, SampleDocumentsOut
 
 logger = logging.getLogger(__name__)
@@ -66,8 +72,10 @@ async def ingest_document(
             existing = await get_document_by_hash(session, owner_id, sha256)
             if existing is not None:
                 raise DuplicateDocumentError(existing.id)
+            if await count_documents(session, owner_id) >= settings.max_documents_per_user:
+                raise DocumentLimitReachedError(settings.max_documents_per_user)
     with _timed_step("extract_document"):
-        extracted = await asyncio.to_thread(extract_document, data, filename)
+        extracted = await _extract_with_timeout(data, filename, settings)
         doc_header = _document_header(extracted)
     with _timed_step("chunk_document"):
         chunks = chunk_document(extracted, settings)
@@ -88,6 +96,26 @@ async def ingest_document(
         )
 
 
+async def _extract_with_timeout(
+    data: bytes, filename: str, settings: Settings
+) -> ExtractedDocument:
+    """Parse in a worker thread so the event loop stays free, and give up after the limit.
+
+    A thread cannot be stopped from outside, so a timed-out parse finishes in the background
+    and its result is discarded.
+    """
+
+    try:
+        return await asyncio.wait_for(
+            asyncio.to_thread(extract_document, data, filename),
+            timeout=settings.extraction_timeout_seconds,
+        )
+    except TimeoutError:
+        raise ExtractionTimeoutError(
+            "Reading the file took too long. Try a smaller or simpler file."
+        ) from None
+
+
 async def ingest_sample_documents(
     owner_id: str,
     session: AsyncSession,
@@ -96,6 +124,11 @@ async def ingest_sample_documents(
 ) -> SampleDocumentsOut:
     """Add the bundled corpus in order, reporting per-file failures."""
 
+    with database_errors():
+        async with session.begin():
+            stored = await count_documents(session, owner_id)
+    if stored >= settings.max_documents_per_user:
+        raise DocumentLimitReachedError(settings.max_documents_per_user)
     try:
         paths = sorted(
             path

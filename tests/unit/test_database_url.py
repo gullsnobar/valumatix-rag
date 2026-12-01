@@ -14,7 +14,7 @@ def _settings(**values: object) -> Settings:
     return Settings(
         _env_file=None,
         groq_api_key="test",
-        jwt_secret="test",
+        jwt_secret="test-jwt-secret-of-at-least-32-chars",
         **{"database_url": "postgresql+asyncpg://rag:test@localhost:5433/rag", **values},
     )
 
