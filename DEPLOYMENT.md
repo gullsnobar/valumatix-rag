@@ -145,6 +145,12 @@ The answer cites its sources. Click a citation to see the passage it came from.
 
 ## f) Troubleshooting
 
+**Start with the logs.** In the backend project, open **Logs**. On every cold start the backend checks its settings and logs a line starting with `Configuration problem:` for each one that cannot work on Vercel, such as a `DATABASE_URL` that points to `localhost`. Fix each one under **Settings → Environment Variables**, then redeploy.
+
+**Do not import your local `.env` into Vercel.** It points `DATABASE_URL` at your Docker database on `localhost`, which a Vercel function cannot reach, and it selects Ollama, which cannot run there. Enter the values from step c instead.
+
+**"This page is unavailable" or `500 FUNCTION_INVOCATION_FAILED`.** The function crashed before it could answer. In older versions this happened when the database was unreachable at startup; the logs then show `ConnectionRefusedError` and `cannot import name 'vc_handler'`. The second error only follows the first. Current versions stay up and return 503 instead, so check the `Configuration problem:` lines and `/health`. Opening the backend address itself (`/`) shows a 404 message by design. The API lives at `/health` and `/docs`, and the web app is the separate frontend project.
+
 **CORS error in the browser console** (`blocked by CORS policy`). The frontend's exact address is missing from the backend's `CORS_ORIGINS`.
 
 - Copy the address from the browser's address bar, keeping only `https://` and the host name.
