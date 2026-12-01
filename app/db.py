@@ -6,6 +6,7 @@ import logging
 from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
 from datetime import datetime
+from time import monotonic
 from uuid import UUID, uuid4
 
 from pgvector.sqlalchemy import Vector
@@ -185,8 +186,31 @@ async def init_db() -> None:
             )
 
 
-async def get_session() -> AsyncIterator[AsyncSession]:
-    """Yield a request-scoped async database session."""
+_SCHEMA_RETRY_SECONDS = 5.0
+_schema_ready = False
+_schema_retry_at = 0.0
 
+
+async def ensure_schema() -> bool:
+    """Create the schema once, retrying at most every few seconds while the database is down."""
+
+    global _schema_ready, _schema_retry_at
+    if _schema_ready:
+        return True
+    if monotonic() < _schema_retry_at:
+        return False
+    try:
+        await init_db()
+    except ExternalServiceError:
+        _schema_retry_at = monotonic() + _SCHEMA_RETRY_SECONDS
+        return False
+    _schema_ready = True
+    return True
+
+
+async def get_session() -> AsyncIterator[AsyncSession]:
+    """Yield a request-scoped session, creating the schema first if startup could not."""
+
+    await ensure_schema()
     async with SessionFactory() as session:
         yield session

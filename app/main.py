@@ -20,8 +20,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.asking import AskService
 from app.auth import current_user, get_owner_id, login_user, register_user
-from app.config import Settings, get_settings
-from app.db import engine, get_session, init_db
+from app.config import Settings, deployment_problems, get_settings
+from app.db import engine, ensure_schema, get_session
 from app.errors import RagServiceError
 from app.health import check_health
 from app.ingestion.pipeline import ingest_document, ingest_sample_documents
@@ -60,8 +60,13 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     """Initialize and close the database engine and shared HTTP clients."""
 
     configure_logging()
+    for problem in deployment_problems(get_settings()):
+        logger.warning("Configuration problem: %s", problem)
     try:
-        await init_db()
+        # A database outage must not stop the function. Requests then return 503, /health shows
+        # the database as unavailable, and the schema is created on first use once it is reachable.
+        if not await ensure_schema():
+            logger.error("Database unavailable at startup. Check DATABASE_URL and /health.")
         async with AsyncExitStack() as resources:
             embedder = EmbeddingClient(get_settings())
             resources.push_async_callback(embedder.aclose)

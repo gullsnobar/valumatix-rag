@@ -11,8 +11,17 @@ from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PUBLIC_OWNER_ID: Final = "public"
+_LOCAL_HOSTS: Final = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})
+# The relevance gate measured for jina-embeddings-v3; see EVAL.md.
+_JINA_MIN_SIMILARITY: Final = 0.314
 # libpq options that asyncpg rejects as unknown connection arguments.
 _LIBPQ_ONLY_PARAMETERS: Final = frozenset({"sslmode", "channel_binding"})
+
+
+def running_on_vercel() -> bool:
+    """Report whether this process runs on Vercel, which sets VERCEL=1."""
+
+    return os.environ.get("VERCEL") == "1"
 
 
 @dataclass(frozen=True)
@@ -110,7 +119,7 @@ class Settings(BaseSettings):
     rate_limit_signup: str = "5/minute;20/hour"
     rate_limit_samples: str = "3/minute;10/hour"
     # Vercel overwrites X-Forwarded-For with the caller's address, so trust it only there.
-    trust_forwarded_for: bool = Field(default_factory=lambda: os.environ.get("VERCEL") == "1")
+    trust_forwarded_for: bool = Field(default_factory=running_on_vercel)
     # Groq free tier. Set actual prices for paid tiers.
     cost_per_million_input_tokens: float = Field(default=0.0, ge=0)
     cost_per_million_output_tokens: float = Field(default=0.0, ge=0)
@@ -140,6 +149,44 @@ class Settings(BaseSettings):
         """Return the normalized database URL and its driver arguments."""
 
         return parse_database_url(self.database_url)
+
+
+def deployment_problems(settings: Settings) -> list[str]:
+    """List settings that cannot work on Vercel, such as values copied from a local .env."""
+
+    if not running_on_vercel():
+        return []
+    problems = []
+    database_host = (urlsplit(settings.database.url).hostname or "").lower()
+    if database_host in _LOCAL_HOSTS:
+        problems.append(
+            f"DATABASE_URL points to {database_host}, which a Vercel function cannot reach. "
+            "Set it to the Neon connection string."
+        )
+    if settings.embed_provider == "ollama":
+        problems.append(
+            "EMBED_PROVIDER is ollama, which cannot run on Vercel. Set EMBED_PROVIDER=jina."
+        )
+    if settings.embed_provider == "jina" and settings.jina_api_key is None:
+        problems.append("JINA_API_KEY is not set.")
+    if settings.fallback_provider == "ollama":
+        problems.append(
+            "FALLBACK_PROVIDER is ollama, which cannot run on Vercel. Set FALLBACK_PROVIDER=groq."
+        )
+    if not settings.serverless:
+        problems.append(
+            "SERVERLESS is not true, so database connections are pooled across requests."
+        )
+    if settings.embed_provider == "jina" and settings.min_similarity != _JINA_MIN_SIMILARITY:
+        problems.append(
+            f"MIN_SIMILARITY is {settings.min_similarity}; "
+            f"Jina embeddings need {_JINA_MIN_SIMILARITY}."
+        )
+    if all(urlsplit(origin).hostname in _LOCAL_HOSTS for origin in settings.cors_origin_list):
+        problems.append(
+            "CORS_ORIGINS has no deployed frontend URL. Set it to the frontend address."
+        )
+    return problems
 
 
 @lru_cache
