@@ -20,6 +20,7 @@ frontend/.vite/
 # Evaluation working files
 evals/results/*.tmp
 evals/results/cache.json
+evals/results/cache_web.json
 
 # Local data and scratch work
 private_corpus/

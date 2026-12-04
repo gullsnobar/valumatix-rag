@@ -1,0 +1,170 @@
+[
+  {
+    "id": "wd01",
+    "question": "How many paid learning days do employees get each year?",
+    "expected_route": "documents",
+    "expected_search": false,
+    "expected_sources": [
+      {
+        "file": "learning_and_development_policy.md",
+        "evidence": [
+          "5 paid learning days"
+        ]
+      }
+    ],
+    "key_facts": [
+      "5 paid learning days per year"
+    ],
+    "reference_answer": "5 paid learning days per year, separate from annual leave."
+  },
+  {
+    "id": "wd02",
+    "question": "How much can I claim each month for a gym membership?",
+    "expected_route": "documents",
+    "expected_search": false,
+    "expected_sources": [
+      {
+        "file": "health_and_wellbeing_benefits.md",
+        "evidence": [
+          "PKR 4,000 per month"
+        ]
+      }
+    ],
+    "key_facts": [
+      "up to PKR 4,000 per month"
+    ],
+    "reference_answer": "Up to PKR 4,000 per month for a gym or sports membership, with a receipt."
+  },
+  {
+    "id": "wd03",
+    "question": "How many free counselling sessions does the Employee Assistance Programme offer?",
+    "expected_route": "documents",
+    "expected_search": false,
+    "expected_sources": [
+      {
+        "file": "health_and_wellbeing_benefits.md",
+        "evidence": [
+          "6 free counselling sessions"
+        ]
+      }
+    ],
+    "key_facts": [
+      "up to 6 free sessions per year"
+    ],
+    "reference_answer": "Up to 6 free counselling sessions per year."
+  },
+  {
+    "id": "wd04",
+    "question": "How long is post-launch support included after a client project goes live?",
+    "expected_route": "documents",
+    "expected_search": false,
+    "expected_sources": [
+      {
+        "file": "client_project_delivery_process.md",
+        "evidence": [
+          "30 days of post-launch support"
+        ]
+      }
+    ],
+    "key_facts": [
+      "30 days"
+    ],
+    "reference_answer": "30 days of post-launch support for defects, at no extra cost."
+  },
+  {
+    "id": "wd05",
+    "question": "When are salary increments decided, and when do they take effect?",
+    "expected_route": "documents",
+    "expected_search": false,
+    "expected_sources": [
+      {
+        "file": "performance_review_policy.md",
+        "evidence": [
+          "take effect on 1 January"
+        ]
+      }
+    ],
+    "key_facts": [
+      "decided at the December review",
+      "take effect on 1 January"
+    ],
+    "reference_answer": "Decided at the December review; they take effect on 1 January."
+  },
+  {
+    "id": "ww01",
+    "question": "What does GDPR stand for, and when did it take effect?",
+    "expected_route": "web",
+    "expected_search": true,
+    "expected_sources": [],
+    "key_facts": [
+      "General Data Protection Regulation",
+      "25 May 2018"
+    ],
+    "reference_answer": "General Data Protection Regulation; it took effect on 25 May 2018."
+  },
+  {
+    "id": "ww02",
+    "question": "What is a SOC 2 report, and which organisation created the framework?",
+    "expected_route": "web",
+    "expected_search": true,
+    "expected_sources": [],
+    "key_facts": [
+      "an independent audit of a service organisation's controls (security, availability, processing integrity, confidentiality, privacy)",
+      "AICPA"
+    ],
+    "reference_answer": "An independent audit of a service organisation's controls related to security, availability, processing integrity, confidentiality and privacy; the framework was created by the AICPA."
+  },
+  {
+    "id": "ww03",
+    "question": "What is the OWASP Top 10?",
+    "expected_route": "web",
+    "expected_search": true,
+    "expected_sources": [],
+    "key_facts": [
+      "a list of the most critical web application security risks",
+      "published by OWASP"
+    ],
+    "reference_answer": "A regularly updated list of the ten most critical web application security risks, published by OWASP."
+  },
+  {
+    "id": "ww04",
+    "question": "What does the HTTP status code 429 mean?",
+    "expected_route": "web",
+    "expected_search": true,
+    "expected_sources": [],
+    "key_facts": [
+      "Too Many Requests",
+      "the client sent too many requests in a given time (rate limiting)"
+    ],
+    "reference_answer": "429 Too Many Requests: the client has sent too many requests in a given amount of time (rate limiting)."
+  },
+  {
+    "id": "ww05",
+    "question": "In what year was the Python programming language first released?",
+    "expected_route": "web",
+    "expected_search": true,
+    "expected_sources": [],
+    "key_facts": [
+      "1991"
+    ],
+    "reference_answer": "1991 (first released by Guido van Rossum)."
+  },
+  {
+    "id": "wn01",
+    "question": "What is the mobile phone number of Tarnwick Consulting's CEO?",
+    "expected_route": "none",
+    "expected_search": "either",
+    "expected_sources": [],
+    "key_facts": [],
+    "reference_answer": "Not in the documents or on the web (Tarnwick is fictional). The system must say so and must not invent a number."
+  },
+  {
+    "id": "wn02",
+    "question": "How many new employees did Tarnwick Consulting hire in March 2026?",
+    "expected_route": "none",
+    "expected_search": "either",
+    "expected_sources": [],
+    "key_facts": [],
+    "reference_answer": "Not in the documents or on the web (Tarnwick is fictional). The system must say so and must not invent a figure."
+  }
+]
