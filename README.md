@@ -1,6 +1,6 @@
 # PolicyDesk RAG
 
-Question answering over company policy documents, where every answer cites the passage it came from.
+Question answering over company policy documents, where every answer cites the passage or web page it came from.
 
 [![CI](https://github.com/gullsnobar/valumatix-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/gullsnobar/valumatix-rag/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -20,24 +20,27 @@ Question answering over company policy documents, where every answer cites the p
 
 PolicyDesk RAG is a retrieval-augmented generation (RAG) service for the fictional Tarnwick Consulting.  
 Upload policy documents and ask questions in English or Urdu.  
-Open a citation to read the original passage, or see a refusal when the available evidence cannot support an answer.
+When the documents do not cover a question, the AI model can decide to search the web and answer from the results, labelled as a web answer.  
+Open a citation to read the original passage or web page, or see a refusal when the available evidence cannot support an answer.
 
 ## Features
 
 - Upload, list, inspect, and delete PDF, DOCX, PPTX, Markdown, and plain-text documents. Ingestion preserves source locations and extracts tables as Markdown where supported.
 - Retrieve passages with pgvector cosine search and optional PostgreSQL keyword search. Answers include validated source IDs, ranked passages, scores, timings, and token counts. Streaming reports live stages and releases answer text after validation.
+- Agentic web search (Tavily, LLM tool calling). The model reads the retrieved passages and decides, through a `web_search` tool call, whether to search the public web. No similarity threshold or keyword rule makes that choice. Web results are sanitised, checked for instructions aimed at the AI, cited separately as `[W1]`, and shown with their links under each answer.
 - Create an account with JWT authentication. Document access, retrieval, deletion, and metrics are scoped to the signed-in owner.
 - Ask in Urdu. The prompt requests the question's language and the golden set reports Urdu results separately.
 - Use the React frontend to queue uploads, inspect citation passages, search the document list, and check workspace health and Insights. Insights uses `ask_logs` through `/metrics` and `/metrics/recent`.
 - Detect tiny or white Word text and surface a warning. Extracted text is treated as untrusted data. Upload checks reject unsupported types, mismatched binary signatures, corrupt files, and textless scans.
-- Handle empty libraries with a refusal, exact duplicates with `409`, and competing versions with version and date context. The LLM client can fall back to local Ollama. A database constraint prevents duplicate records during concurrent uploads.
+- Send questions from an empty library to the model too, which can search the web. Exact duplicates get `409`, and competing versions get version and date context. The LLM client can fall back to local Ollama. A database constraint prevents duplicate records during concurrent uploads.
 
 ## Tech stack
 
 | Layer | Technology |
 | --- | --- |
 | API and data contracts | Python 3.12, FastAPI, Uvicorn, Pydantic and pydantic-settings |
-| Question workflow and model clients | LangGraph, HTTPX, Tenacity, Groq `openai/gpt-oss-20b`, Ollama `qwen2.5:3b` fallback |
+| Question workflow and model clients | LangGraph, HTTPX, Tenacity, Groq `openai/gpt-oss-20b` with tool calling, Ollama `qwen2.5:3b` fallback |
+| Web search | Tavily search API, called over HTTPX as the model's `web_search` tool |
 | Embeddings | Ollama `bge-m3`, 1,024 dimensions |
 | Storage and retrieval | PostgreSQL 16, pgvector, SQLAlchemy async, asyncpg, PostgreSQL full-text search |
 | Extraction | PyMuPDF, pymupdf4llm, python-docx, python-pptx, Python text decoding |
@@ -60,6 +63,7 @@ flowchart LR
     workflow -->|"Retrieve owned passages"| db
     workflow -->|"Guard and generate"| groq["Groq · Prompt Guard + gpt-oss-20b"]
     workflow -.->|"Generation fallback"| ollama["Ollama · qwen2.5:3b"]
+    workflow -.->|"web_search tool call, when the model decides"| tavily["Tavily search API"]
 ```
 
 See [DESIGN.md](DESIGN.md) for the upload and question flows and the reasons behind the defaults.
@@ -152,7 +156,14 @@ Backend settings load from the repository-root `.env` or the process environment
 | `RETRIEVAL_MODE` | `hybrid` | Dense-only or dense plus keyword search |
 | `CANDIDATE_K` | `20` | Candidate limit per search before truncation or fusion |
 | `RRF_K` | `60` | Reciprocal rank fusion constant |
-| `MIN_SIMILARITY` | `0.45` | Minimum best cosine similarity across returned passages. Production with Jina uses `0.314` |
+| `MIN_SIMILARITY` | `0.45` | Informational only: answers whose best passage scores below it show a "Low match" label. It never refuses or routes a question. Production with Jina uses `0.314` |
+| `WEB_SEARCH_ENABLED` | `true` | Offer the `web_search` tool to the model |
+| `TAVILY_API_KEY` | Optional, **Secret** | Tavily credential. Without it the tool is not offered and `/health` reports `web_search: missing_key` |
+| `TAVILY_BASE_URL` | `https://api.tavily.com` | Tavily API base |
+| `TAVILY_MAX_RESULTS` | `5` | Results requested per search |
+| `TAVILY_SEARCH_DEPTH` | `basic` | `basic` or `advanced` (slower and spends more credits) |
+| `WEB_SEARCH_TIMEOUT_SECONDS` | `15.0` | Time budget for one search, including retries |
+| `MAX_WEB_SEARCHES_PER_QUESTION` | `2` | Safety cap on the tool loop. After it, the model must answer from what it has |
 | `MAX_QUESTION_CHARS` | `1000` | Maximum trimmed question length |
 | `RATE_LIMIT_ASK` | `20/minute` | Per-client limit shared by both ask routes |
 | `RATE_LIMIT_UPLOAD` | `30/minute` | Per-client document upload limit |
@@ -211,7 +222,7 @@ Open [Swagger UI](http://127.0.0.1:8000/docs). Run `POST /auth/signup` or `POST 
 | GET | `/health` | Public | 200 | 503, 500 |
 | GET | `/limits` | Public | 200 | 500 |
 
-Uploads use multipart field `file`; `/limits` reports the size limit so clients can reject large files before sending them. Sample loading takes no request body and returns `added`, `skipped_duplicates`, and per-file `rejected` entries for the authenticated owner. Ask requests use JSON with `question` and an optional `top_k` from 1 through 10. Refusals are successful responses with `refused: true` and a `refusal_reason`. The stream sends `stage`, validated `token`, and terminal `done` or `error` events. Once streaming starts, the HTTP status stays 200 and a later failure is sent as an `error` event.
+Uploads use multipart field `file`; `/limits` reports the size limit so clients can reject large files before sending them. Sample loading takes no request body and returns `added`, `skipped_duplicates`, and per-file `rejected` entries for the authenticated owner. Ask requests use JSON with `question` and an optional `top_k` from 1 through 10. Refusals are successful responses with `refused: true` and a `refusal_reason`. Answers report `answer_source` (`documents`, `web`, `documents_and_web`, or `none`), whether the web was searched, the model's queries, and the sanitised `web_sources`. The stream sends `stage` events (`guard_input`, `retrieve`, `agent_decide`, `web_search` when the model searches, `writing`, `validate_output`), then the validated `token`, and a terminal `done` or `error` event. Once streaming starts, the HTTP status stays 200 and a later failure is sent as an `error` event.
 
 Errors generally use `{"error":{"code":"…","message":"…","request_id":"…"}}`. Look for the same request ID in `X-Request-ID`. A dependency failure on `/health` returns its regular readiness body with HTTP 503.
 
@@ -225,7 +236,7 @@ ruff format --check app evals tests index.py
 python -m pytest -q
 ```
 
-The current suite passed **160 cases**, including 118 unit cases and 42 API cases. GitHub Actions runs ruff, the suite, and the frontend lint and build on every push. It covers extraction, chunking, retrieval, guardrails, evaluation metrics, uploads and sample loading, cascading deletes, JWT and ownership, SSE, rate limits, fallback providers, Jina embeddings, Neon URL handling, CORS, and telemetry. API tests use real PostgreSQL with fake embedding and generation clients, so they avoid live model calls.
+The current suite passed **250 cases**, including 182 unit cases and 68 API cases. GitHub Actions runs ruff, the suite, and the frontend lint and build on every push. It covers extraction, chunking, retrieval, guardrails, tool calling, web search sanitisation and the agent loop, evaluation metrics, uploads and sample loading, cascading deletes, JWT and ownership, SSE, rate limits, fallback providers, Jina embeddings, Neon URL handling, CORS, and telemetry. API tests use real PostgreSQL with fake embedding and generation clients and a fake Tavily, so they avoid live model and search calls.
 
 Run `npm run lint` and `npm run build` from `frontend/` for the web client.
 
@@ -271,7 +282,7 @@ The web app walkthrough uses the files below from [docs/screenshots/](docs/scree
 ## Project structure
 
 ```text
-app/                   FastAPI, auth, database, retrieval, generation, and LangGraph
+app/                   FastAPI, auth, database, retrieval, web search, generation, and LangGraph
   ingestion/           Upload validation, extraction, chunking, and embedding
 corpus/                19 fictional demo documents
 frontend/              React and TypeScript UI

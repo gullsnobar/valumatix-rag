@@ -9,7 +9,7 @@ This guide puts PolicyDesk online with free plans only:
 
 Local development does not change. Without the production variables below, the app still uses Docker PostgreSQL and Ollama.
 
-Allow about 30 minutes. You need a GitHub account with this repository pushed to it, and the Groq API key you already use locally.
+Allow about 30 minutes. You need a GitHub account with this repository pushed to it, the Groq API key you already use locally, and a Tavily API key for web search (optional: without it the app answers from documents only).
 
 ## Production vs local
 
@@ -18,7 +18,8 @@ Allow about 30 minutes. You need a GitHub account with this repository pushed to
 | Database | Docker `pgvector/pgvector:pg16` on port 5433 | Neon PostgreSQL with pgvector |
 | Database connections | Connection pool | One connection per request (`SERVERLESS=true`) |
 | Embeddings | `bge-m3` via Ollama | `jina-embeddings-v3` via the Jina API, also 1024 dimensions |
-| Relevance gate (`MIN_SIMILARITY`) | `0.45` | `0.314`, because Jina's similarity scores run lower ([EVAL.md](EVAL.md#relevance-threshold-for-jina)) |
+| Low-match label (`MIN_SIMILARITY`) | `0.45` | `0.314`, because Jina's similarity scores run lower ([EVAL.md](EVAL.md#relevance-threshold-for-jina)). Informational only: it never refuses or routes a question |
+| Web search | Tavily, when `TAVILY_API_KEY` is set | Tavily, when `TAVILY_API_KEY` is set |
 | Answer model | Groq `openai/gpt-oss-20b` | Groq `openai/gpt-oss-20b` |
 | Fallback after a Groq failure | Ollama `qwen2.5:3b` | Secondary Groq model `qwen/qwen3.8-27b`, shown as `groq-fallback` |
 | Upload limit | 10 MB | 4 MB (`MAX_UPLOAD_MB=4`, below Vercel's 4.5 MB request limit) |
@@ -70,7 +71,8 @@ Health checks never call Jina, so they do not use your tokens. Tokens are used w
    | `FALLBACK_PROVIDER` | `groq` |
    | `SERVERLESS` | `true` |
    | `MAX_UPLOAD_MB` | `4` |
-   | `MIN_SIMILARITY` | `0.314`. Without it, many answerable questions are refused. Keep the default chunking (`structure`), for which this value was measured |
+   | `TAVILY_API_KEY` | Your Tavily key, for web search. Without it the model is not offered the web search tool |
+   | `MIN_SIMILARITY` | `0.314`. It only sets the "Low match" label shown with an answer; without it, more answers carry that label. Keep the default chunking (`structure`), for which this value was measured |
    | `CORS_ORIGINS` | `http://localhost:5173` for now. Step d replaces it with the frontend address |
 
    To generate `JWT_SECRET`, run:
@@ -106,7 +108,7 @@ Health checks never call Jina, so they do not use your tokens. Tokens are used w
    - Open `https://<backend>.vercel.app/health`. The expected response is:
 
      ```json
-     {"status":"ok","database":"ok","embedding_provider":"jina","embedding_service":"configured"}
+     {"status":"ok","database":"ok","embedding_provider":"jina","embedding_service":"configured","web_search":"ok"}
      ```
 
    - Open `https://<backend>.vercel.app/docs` for the interactive API documentation.
@@ -173,7 +175,8 @@ A request body above 4.5 MB from another client, such as a script, also appears 
 
 - `"database": "unavailable"`: check `DATABASE_URL` in Vercel. Copy it again from Neon's **Connect** dialog, and check that the Neon project still exists.
 - `"embedding_service": "missing_key"`: add `JINA_API_KEY` to the backend project and redeploy.
-- In both cases, **Logs** in the backend project shows the error type. Secrets are never logged.
+- `"web_search": "missing_key"` does not cause the 503 on its own. It means the model cannot search the web: add `TAVILY_API_KEY` and redeploy.
+- In each case, **Logs** in the backend project shows the error type. Secrets are never logged.
 
 **Neon cold start.** On the free plan, Neon pauses the database after about five minutes without activity. The next query wakes it, which adds a short delay of up to a few seconds. The backend waits up to 30 seconds, so the request normally succeeds. If a request times out, retry it.
 
@@ -181,7 +184,7 @@ A request body above 4.5 MB from another client, such as a script, also appears 
 
 **Uploads fail for files larger than 4 MB.** Vercel accepts request bodies up to 4.5 MB, so production sets `MAX_UPLOAD_MB=4`. The web client reads this limit from `GET /limits` and rejects larger files before sending them, with *File exceeds the 4 MB limit*. Other clients receive `413 file_too_large` from the app. Above 4.5 MB they get Vercel's own `413 FUNCTION_PAYLOAD_TOO_LARGE`, which a browser may report as a network or CORS error. Split or compress large documents, or upload them in a local run.
 
-**Every question gets "I couldn't find this in your documents."** Check that `MIN_SIMILARITY=0.314` is set on the backend and redeploy. The default, 0.45, suits local `bge-m3`, but Jina scores the same passages lower.
+**Questions outside the documents get "I couldn't find this in your documents or on the web."** Check that `/health` reports `"web_search": "ok"`. With `missing_key`, add `TAVILY_API_KEY` to the backend and redeploy. A Tavily rate limit or outage gives the same message, and **Logs** shows a web search warning with no query or page text. If most answers show a "Low match" label, check that `MIN_SIMILARITY=0.314` is set; the default, 0.45, suits local `bge-m3`, but Jina scores the same passages lower.
 
 **"Language model unavailable" (503) when asking.** Groq rejected or could not serve both the primary and the fallback model. Check that `GROQ_API_KEY` is valid in the Groq console and that you have not used up the free rate limits. A 429 response means *try again shortly*.
 
