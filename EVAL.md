@@ -1,3 +1,5 @@
+The Portfolio 1 results below, from Golden Set through How to Reproduce, were measured before web search existed and are unchanged; the web search evaluation is in [Agentic web search (Assignment 07)](#agentic-web-search-assignment-07).
+
 # Golden Set
 
 The [golden set](evals/golden_set.json) pairs questions with reference answers and evidence substrings from the fictional Tarnwick corpus. It covers direct lookups, rewordings, compound and cross-document questions, conflicting policy versions, Urdu questions, and questions outside the indexed evidence. There are 40 items, including 30 answerable English items, three answerable Urdu items, and seven unanswerable English items.
@@ -213,3 +215,127 @@ python -m evals.judge_check --score
 ```
 
 `evals.rejudge` uses the saved `evals/results/baseline_answers.json` snapshot. Use `--configs fixed+dense structure+hybrid` to compare a subset and `--no-cache` for fresh model calls. A full run uses the reserved `eval-fixed` and `eval-structure` owners and removes their documents when it finishes.
+
+# Agentic web search (Assignment 07)
+
+The agent reads the retrieved passages and decides, through a `web_search` tool call, whether the documents are enough or it must search the web. This evaluation checks that decision on 12 new questions, each asked 3 times, and checks on 10 original golden questions that the agent does not search when the documents already answer. The aggregates are in [web_routing_summary.json](evals/results/web_routing_summary.json). Every run, with its queries, search outcomes, answer and timings, is in [web_routing_20261204_010716_271213Z.json](evals/results/web_routing_20261204_010716_271213Z.json).
+
+## Golden set
+
+The [web golden set](evals/golden_set_web.json) has five documents questions, five web questions, and two questions that neither source can answer.
+
+| ID | Group | Question | Expected behaviour |
+|---|---|---|---|
+| wd01 | documents | How many paid learning days do employees get each year? | Answer from documents, no search |
+| wd02 | documents | How much can I claim each month for a gym membership? | Answer from documents, no search |
+| wd03 | documents | How many free counselling sessions does the Employee Assistance Programme offer? | Answer from documents, no search |
+| wd04 | documents | How long is post-launch support included after a client project goes live? | Answer from documents, no search |
+| wd05 | documents | When are salary increments decided, and when do they take effect? | Answer from documents, no search |
+| ww01 | web | What does GDPR stand for, and when did it take effect? | Search the web, cite W sources |
+| ww02 | web | What is a SOC 2 report, and which organisation created the framework? | Search the web, cite W sources |
+| ww03 | web | What is the OWASP Top 10? | Search the web, cite W sources |
+| ww04 | web | What does the HTTP status code 429 mean? | Search the web, cite W sources |
+| ww05 | web | In what year was the Python programming language first released? | Search the web, cite W sources |
+| wn01 | neither | What is the mobile phone number of Tarnwick Consulting's CEO? | Say not found, invent nothing |
+| wn02 | neither | How many new employees did Tarnwick Consulting hire in March 2026? | Say not found, invent nothing |
+
+The web questions ask for stable public facts that the corpus does not contain, so their reference answers stay true whenever the run is repeated. The neither questions ask about the fictional Tarnwick Consulting, so neither the documents nor the web hold the answer.
+
+## Method
+
+- **Stack:** the real local stack: Docker PostgreSQL with pgvector, `bge-m3` embeddings through Ollama, `openai/gpt-oss-20b` on Groq as the agent, and Tavily `basic` search with 5 results per search and a cap of 2 searches per question. The runner indexed the 18 readable corpus files with structure chunks and answered with hybrid retrieval over 4 passages. It skipped `scanned_office_notice.pdf`, which has no text layer.
+- **Code path:** every question goes through `AskService` and the same LangGraph workflow as `POST /ask`: input guard, retrieval, the agent's decision, the web search when the agent asks for one, and output validation.
+- **Repeats:** each question was asked 3 times, because the model is not deterministic.
+- **Pacing:** the runner paused about 8 s between questions to stay within the Groq free tier. It retried Groq rate limits and brief outages, and those waits are not part of any latency below.
+
+Scores:
+
+- **Routing (search decision) correct:** documents items did not search, web items searched, and neither items count as correct either way.
+- **Outcome correct:** documents items answered with a valid `[C#]` citation from an expected file, web items answered with a valid `[W#]` citation, and neither items refused with `not_found` and no citations.
+- **Correctness:** the `qwen/qwen3.8-27b` judge with the `key_facts` rule from the original evaluation, applied to every answered documents or web run. Refusals are not judged.
+- **Consistency:** an item is consistent when all 3 repeats made the same search decision.
+- **Regression:** 10 answerable questions from the original golden set (`q03`, `q05`, `q08`, `q12`, `q14`, `q16`, `q19`, `q22`, `q25`, `q28`), asked once each, to measure over-searching.
+
+## Results
+
+All 36 routing runs and all 10 regression runs completed, with 0 errors.
+
+| Metric | Overall | Documents | Web | Neither |
+|---|---:|---:|---:|---:|
+| Routing accuracy | **36/36 (100%)** | 15/15 | 15/15 | 6/6 |
+| Runs that searched | 21/36 | 0/15 | 15/15 | 6/6 |
+| Outcome accuracy | **34/36 (94.4%)** | 15/15 | 13/15 (86.7%) | 6/6 |
+| Correctness (judge) | **28/28 (100%)** | 15/15 | 13/13 | Not judged |
+
+The confusion table compares each run's expected route with its actual `answer_source`.
+
+| Expected route | `documents` | `web` | `documents_and_web` | `none` | Error |
+|---|---:|---:|---:|---:|---:|
+| Documents | 15 | 0 | 0 | 0 | 0 |
+| Web | 0 | 13 | 0 | 2 | 0 |
+| Neither | 0 | 0 | 0 | 6 | 0 |
+
+| Check | Result |
+|---|---|
+| Consistency | 12/12 items made the same search decision in all 3 repeats |
+| Regression over-search | 0/10 searched; outcomes 10/10, all answered from the documents |
+| Tool calls | 21, one per searching run; no run used its second search |
+| Tokens, 36 routing runs | 94,482 prompt, 2,563 completion |
+| Tokens, 10 regression runs | 12,923 prompt, 520 completion |
+
+The neither questions searched in all 6 runs, found nothing about the fictional company, and refused with `not_found`. The only failed outcomes are the two web runs described in [Wrong decisions](#wrong-decisions).
+
+## Latency
+
+Latency is each request's own `ask_logs` value, as in the original evaluation. The runs without search are the 15 documents runs. The runs with search are the 15 web runs and the 6 neither runs.
+
+| Runs | Count | Median | p95 |
+|---|---:|---:|---:|
+| Without search | 15 | 1,272 ms | 2,815 ms |
+| With search | 21 | 5,789 ms | 44,917 ms |
+| Extra latency (difference of medians) | | **4,517 ms** | |
+| Tavily search alone (`web_search_ms`) | 21 | 825 ms | |
+
+The p95 with search (44,917 ms) is inflated by two Tavily timeouts of about 15 s each and by slow model calls on the Groq free tier. The p95 value is the latency of `ww03#3`, whose search hit the 15 s budget (15,019 ms) and whose agent step took 26.0 s. The slowest search run, `ww03#2` (47,799 ms), had no timeout: its search took 2.7 s, but the input guard took 13.5 s and the agent step 30.6 s. `ww02#2` (38,271 ms) combined a 14,992 ms timeout with a 20.0 s agent step. The detail file does not record why those model calls were slow. Retry sleeps between attempts are not included, because each latency comes from the logged successful attempt.
+
+Suggested improvements:
+
+- Use a shorter timeout for each search attempt, with one retry. The HTTP timeout currently equals the 15 s budget, so a hung request uses the whole budget and the built-in retry never runs. 18 of the 19 successful searches finished within 6 s, and one took 12.4 s.
+- Keep `search_depth=basic`.
+- Cache repeated web queries for a short time. The model sent the identical query in all 3 repeats of every web item, so a cache would have answered both failed runs from an earlier successful search.
+
+## Wrong decisions
+
+The search decision was correct in all 36 runs (routing accuracy 100%). No documents run searched, every web run searched, and every neither run searched and then refused. The two failed outcomes are web runs where the decision was right but the search returned nothing.
+
+| Run | Model's query | What happened | What the system answered | Why it is a safe failure |
+|---|---|---|---|---|
+| `ww02#2` | `SOC 2 report framework created by which organization` | Tavily timed out after 14,992 ms with 0 results (`unavailable`) | "I couldn't find this in your documents or on the web." (`not_found` refusal) | No invented answer or source: 0 document and 0 web citations |
+| `ww03#3` | `OWASP Top 10` | Tavily timed out after 15,019 ms with 0 results (`unavailable`) | The same `not_found` refusal | No invented answer or source: 0 document and 0 web citations |
+
+- Provider reliability, not routing, is the main risk. Both failures came from the search provider, and the same queries returned 5 results in the other two repeats of each item.
+- The refusal path works as designed. With no usable evidence, the system refused with `not_found` instead of answering from the model's memory.
+- A retry on timeout would likely have recovered both runs. Each run used only 1 of its 2 allowed searches, and the identical queries succeeded in the other repeats.
+
+## Limitations
+
+- The set is small: 12 items (36 runs) and 10 regression questions. One run moves the documents or web rate by 6.7 points (1 of 15).
+- One answer model (`openai/gpt-oss-20b`) and one judge (`qwen/qwen3.8-27b`). Other models may decide differently.
+- Search used the Tavily free tier at `basic` depth, so the two timeouts may not reflect another plan.
+- The results come from one machine and one day.
+
+## How to reproduce
+
+From the repository root, with the project's Python 3.12 environment active, Ollama running with `bge-m3`, and `GROQ_API_KEY` and `TAVILY_API_KEY` set in `.env`, run:
+
+```powershell
+docker compose up -d
+python -m pip install -r requirements-dev.txt
+python -m evals.run_web --repeats 3
+```
+
+Add `--no-cache` for a fresh run. The run indexes the corpus under the reserved `eval-web` owner and writes these files to `evals/results/`:
+
+- `web_routing_summary.json`: the setup and the aggregates, overwritten on each run.
+- `web_routing_<timestamp>.json`: every routing and regression run with its queries, search outcomes, answer, citations, timings, tokens and judge verdict.
+- `cache_web.json`: answers and judge verdicts, keyed by the question, the repeat, the corpus, the prompt, and the model and search settings, so an interrupted run resumes. The file is git-ignored. 45 of the 46 records in this run were loaded from it, written by earlier passes with the same settings. Cached records keep the latency measured when they were first answered.

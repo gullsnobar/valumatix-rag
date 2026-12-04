@@ -1,0 +1,253 @@
+{
+  "timestamp": "20261204_010716_271213Z",
+  "repeats": 3,
+  "answer_model": "openai/gpt-oss-20b",
+  "judge_model": "qwen/qwen3.8-27b",
+  "embedding": {
+    "provider": "ollama",
+    "model": "bge-m3"
+  },
+  "retrieval": {
+    "chunk_strategy": "structure",
+    "retrieval_mode": "hybrid",
+    "top_k": 4
+  },
+  "web_search": {
+    "provider": "tavily",
+    "search_depth": "basic",
+    "max_results": 5,
+    "max_searches_per_question": 2
+  },
+  "question_pause_seconds": 8,
+  "index": {
+    "indexed": [
+      {
+        "file": "client_project_delivery_process.md",
+        "chunks": 2
+      },
+      {
+        "file": "code_of_conduct.docx",
+        "chunks": 1
+      },
+      {
+        "file": "company_overview.pptx",
+        "chunks": 2
+      },
+      {
+        "file": "employee_faq.txt",
+        "chunks": 1
+      },
+      {
+        "file": "expense_policy.pdf",
+        "chunks": 2
+      },
+      {
+        "file": "health_and_wellbeing_benefits.md",
+        "chunks": 2
+      },
+      {
+        "file": "it_helpdesk_guide.md",
+        "chunks": 2
+      },
+      {
+        "file": "learning_and_development_policy.md",
+        "chunks": 2
+      },
+      {
+        "file": "leave_policy_v1_2024.docx",
+        "chunks": 2
+      },
+      {
+        "file": "leave_policy_v2_2026.pdf",
+        "chunks": 2
+      },
+      {
+        "file": "onboarding_guide.docx",
+        "chunks": 2
+      },
+      {
+        "file": "performance_review_policy.md",
+        "chunks": 2
+      },
+      {
+        "file": "public_holidays_2026.md",
+        "chunks": 2
+      },
+      {
+        "file": "remote_work_policy.docx",
+        "chunks": 2
+      },
+      {
+        "file": "resignation_and_offboarding_policy.md",
+        "chunks": 2
+      },
+      {
+        "file": "security_it_policy.md",
+        "chunks": 2
+      },
+      {
+        "file": "service_catalogue_pricing.pdf",
+        "chunks": 2
+      },
+      {
+        "file": "travel_policy.md",
+        "chunks": 2
+      }
+    ],
+    "skipped": [
+      {
+        "file": "scanned_office_notice.pdf",
+        "reason": "scanned_pdf"
+      }
+    ]
+  },
+  "detail_file": "web_routing_20261204_010716_271213Z.json",
+  "summary": {
+    "runs": 36,
+    "completed": 36,
+    "errors": 0,
+    "routing_accuracy": {
+      "overall": {
+        "correct": 36,
+        "total": 36,
+        "rate": 1.0
+      },
+      "documents": {
+        "correct": 15,
+        "total": 15,
+        "rate": 1.0
+      },
+      "web": {
+        "correct": 15,
+        "total": 15,
+        "rate": 1.0
+      },
+      "none": {
+        "correct": 6,
+        "total": 6,
+        "rate": 1.0
+      }
+    },
+    "outcome_accuracy": {
+      "overall": {
+        "correct": 34,
+        "total": 36,
+        "rate": 0.9444444444444444
+      },
+      "documents": {
+        "correct": 15,
+        "total": 15,
+        "rate": 1.0
+      },
+      "web": {
+        "correct": 13,
+        "total": 15,
+        "rate": 0.8666666666666667
+      },
+      "none": {
+        "correct": 6,
+        "total": 6,
+        "rate": 1.0
+      }
+    },
+    "search_rate": {
+      "documents": {
+        "correct": 0,
+        "total": 15,
+        "rate": 0.0
+      },
+      "web": {
+        "correct": 15,
+        "total": 15,
+        "rate": 1.0
+      },
+      "none": {
+        "correct": 6,
+        "total": 6,
+        "rate": 1.0
+      }
+    },
+    "confusion": {
+      "documents": {
+        "documents": 15,
+        "web": 0,
+        "documents_and_web": 0,
+        "none": 0,
+        "error": 0
+      },
+      "web": {
+        "documents": 0,
+        "web": 13,
+        "documents_and_web": 0,
+        "none": 2,
+        "error": 0
+      },
+      "none": {
+        "documents": 0,
+        "web": 0,
+        "documents_and_web": 0,
+        "none": 6,
+        "error": 0
+      }
+    },
+    "consistency": {
+      "consistent_items": 12,
+      "items": 12,
+      "rate": 1.0,
+      "inconsistent_items": []
+    },
+    "latency": {
+      "no_search": {
+        "runs": 15,
+        "median_ms": 1272.02,
+        "p95_ms": 2815.22
+      },
+      "search": {
+        "runs": 21,
+        "median_ms": 5788.81,
+        "p95_ms": 44917.34
+      },
+      "extra_median_ms": 4516.79,
+      "median_web_search_ms": 825.25
+    },
+    "correctness": {
+      "documents_and_web": {
+        "rate": 1,
+        "passed": 28,
+        "scored": 28,
+        "requested": 28
+      },
+      "documents": {
+        "rate": 1,
+        "passed": 15,
+        "scored": 15,
+        "requested": 15
+      },
+      "web": {
+        "rate": 1,
+        "passed": 13,
+        "scored": 13,
+        "requested": 13
+      }
+    },
+    "tool_calls": 21,
+    "prompt_tokens": 94482,
+    "completion_tokens": 2563,
+    "regression": {
+      "runs": 10,
+      "completed": 10,
+      "errors": 0,
+      "searched": 0,
+      "over_search_rate": 0.0,
+      "searched_items": [],
+      "outcome_accuracy": {
+        "correct": 10,
+        "total": 10,
+        "rate": 1.0
+      },
+      "answer_sources": {
+        "documents": 10
+      }
+    }
+  }
+}

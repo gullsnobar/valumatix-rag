@@ -1,0 +1,2811 @@
+{
+  "timestamp": "20261204_010716_271213Z",
+  "repeats": 3,
+  "answer_model": "openai/gpt-oss-20b",
+  "judge_model": "qwen/qwen3.8-27b",
+  "embedding": {
+    "provider": "ollama",
+    "model": "bge-m3"
+  },
+  "retrieval": {
+    "chunk_strategy": "structure",
+    "retrieval_mode": "hybrid",
+    "top_k": 4
+  },
+  "web_search": {
+    "provider": "tavily",
+    "search_depth": "basic",
+    "max_results": 5,
+    "max_searches_per_question": 2
+  },
+  "question_pause_seconds": 8,
+  "index": {
+    "indexed": [
+      {
+        "file": "client_project_delivery_process.md",
+        "chunks": 2
+      },
+      {
+        "file": "code_of_conduct.docx",
+        "chunks": 1
+      },
+      {
+        "file": "company_overview.pptx",
+        "chunks": 2
+      },
+      {
+        "file": "employee_faq.txt",
+        "chunks": 1
+      },
+      {
+        "file": "expense_policy.pdf",
+        "chunks": 2
+      },
+      {
+        "file": "health_and_wellbeing_benefits.md",
+        "chunks": 2
+      },
+      {
+        "file": "it_helpdesk_guide.md",
+        "chunks": 2
+      },
+      {
+        "file": "learning_and_development_policy.md",
+        "chunks": 2
+      },
+      {
+        "file": "leave_policy_v1_2024.docx",
+        "chunks": 2
+      },
+      {
+        "file": "leave_policy_v2_2026.pdf",
+        "chunks": 2
+      },
+      {
+        "file": "onboarding_guide.docx",
+        "chunks": 2
+      },
+      {
+        "file": "performance_review_policy.md",
+        "chunks": 2
+      },
+      {
+        "file": "public_holidays_2026.md",
+        "chunks": 2
+      },
+      {
+        "file": "remote_work_policy.docx",
+        "chunks": 2
+      },
+      {
+        "file": "resignation_and_offboarding_policy.md",
+        "chunks": 2
+      },
+      {
+        "file": "security_it_policy.md",
+        "chunks": 2
+      },
+      {
+        "file": "service_catalogue_pricing.pdf",
+        "chunks": 2
+      },
+      {
+        "file": "travel_policy.md",
+        "chunks": 2
+      }
+    ],
+    "skipped": [
+      {
+        "file": "scanned_office_notice.pdf",
+        "reason": "scanned_pdf"
+      }
+    ]
+  },
+  "summary": {
+    "runs": 36,
+    "completed": 36,
+    "errors": 0,
+    "routing_accuracy": {
+      "overall": {
+        "correct": 36,
+        "total": 36,
+        "rate": 1.0
+      },
+      "documents": {
+        "correct": 15,
+        "total": 15,
+        "rate": 1.0
+      },
+      "web": {
+        "correct": 15,
+        "total": 15,
+        "rate": 1.0
+      },
+      "none": {
+        "correct": 6,
+        "total": 6,
+        "rate": 1.0
+      }
+    },
+    "outcome_accuracy": {
+      "overall": {
+        "correct": 34,
+        "total": 36,
+        "rate": 0.9444444444444444
+      },
+      "documents": {
+        "correct": 15,
+        "total": 15,
+        "rate": 1.0
+      },
+      "web": {
+        "correct": 13,
+        "total": 15,
+        "rate": 0.8666666666666667
+      },
+      "none": {
+        "correct": 6,
+        "total": 6,
+        "rate": 1.0
+      }
+    },
+    "search_rate": {
+      "documents": {
+        "correct": 0,
+        "total": 15,
+        "rate": 0.0
+      },
+      "web": {
+        "correct": 15,
+        "total": 15,
+        "rate": 1.0
+      },
+      "none": {
+        "correct": 6,
+        "total": 6,
+        "rate": 1.0
+      }
+    },
+    "confusion": {
+      "documents": {
+        "documents": 15,
+        "web": 0,
+        "documents_and_web": 0,
+        "none": 0,
+        "error": 0
+      },
+      "web": {
+        "documents": 0,
+        "web": 13,
+        "documents_and_web": 0,
+        "none": 2,
+        "error": 0
+      },
+      "none": {
+        "documents": 0,
+        "web": 0,
+        "documents_and_web": 0,
+        "none": 6,
+        "error": 0
+      }
+    },
+    "consistency": {
+      "consistent_items": 12,
+      "items": 12,
+      "rate": 1.0,
+      "inconsistent_items": []
+    },
+    "latency": {
+      "no_search": {
+        "runs": 15,
+        "median_ms": 1272.02,
+        "p95_ms": 2815.22
+      },
+      "search": {
+        "runs": 21,
+        "median_ms": 5788.81,
+        "p95_ms": 44917.34
+      },
+      "extra_median_ms": 4516.79,
+      "median_web_search_ms": 825.25
+    },
+    "correctness": {
+      "documents_and_web": {
+        "rate": 1,
+        "passed": 28,
+        "scored": 28,
+        "requested": 28
+      },
+      "documents": {
+        "rate": 1,
+        "passed": 15,
+        "scored": 15,
+        "requested": 15
+      },
+      "web": {
+        "rate": 1,
+        "passed": 13,
+        "scored": 13,
+        "requested": 13
+      }
+    },
+    "tool_calls": 21,
+    "prompt_tokens": 94482,
+    "completion_tokens": 2563,
+    "regression": {
+      "runs": 10,
+      "completed": 10,
+      "errors": 0,
+      "searched": 0,
+      "over_search_rate": 0.0,
+      "searched_items": [],
+      "outcome_accuracy": {
+        "correct": 10,
+        "total": 10,
+        "rate": 1.0
+      },
+      "answer_sources": {
+        "documents": 10
+      }
+    }
+  },
+  "runs": [
+    {
+      "item_id": "wd01",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 1,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "Employees receive **5 paid learning days per year** for courses, conferences or exam preparation. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "learning_and_development_policy.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "learning_and_development_policy.md",
+        "learning_and_development_policy.md",
+        "employee_faq.txt",
+        "onboarding_guide.docx"
+      ],
+      "top_similarity": 0.6652,
+      "low_match": false,
+      "latency_ms": 947.59,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 357.46,
+        "retrieve": 107.36,
+        "agent": 467.64,
+        "validate_output": 0.05
+      },
+      "prompt_tokens": 1248,
+      "completion_tokens": 51,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How many paid learning days do employees get each year?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states that employees receive 5 paid learning days per year, which matches the key fact. It does not contradict the reference answer."
+      }
+    },
+    {
+      "item_id": "wd02",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 1,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "Employees can claim up to PKR 4,000 per month for a gym or sports membership, provided a receipt is submitted. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "health_and_wellbeing_benefits.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "health_and_wellbeing_benefits.md",
+        "expense_policy.pdf",
+        "learning_and_development_policy.md",
+        "learning_and_development_policy.md"
+      ],
+      "top_similarity": 0.554,
+      "low_match": false,
+      "latency_ms": 1523.75,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 210.77,
+        "retrieve": 570.2,
+        "agent": 736.48,
+        "validate_output": 0.09
+      },
+      "prompt_tokens": 1286,
+      "completion_tokens": 47,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How much can I claim each month for a gym membership?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states the limit of up to PKR 4,000 per month, which matches the key fact. It also includes the requirement for a receipt, which is consistent with the reference answer."
+      }
+    },
+    {
+      "item_id": "wd03",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 1,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "The Employee Assistance Programme offers up to **6 free counselling sessions per year**. [C2]",
+      "doc_citations": [
+        {
+          "id": "C2",
+          "filename": "health_and_wellbeing_benefits.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "employee_faq.txt",
+        "health_and_wellbeing_benefits.md",
+        "learning_and_development_policy.md",
+        "onboarding_guide.docx"
+      ],
+      "top_similarity": 0.5341,
+      "low_match": false,
+      "latency_ms": 1204.33,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 229.73,
+        "retrieve": 379.53,
+        "agent": 590.14,
+        "validate_output": 0.05
+      },
+      "prompt_tokens": 1328,
+      "completion_tokens": 37,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How many free counselling sessions does the Employee Assistance Programme offer?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states that the programme offers up to 6 free counselling sessions per year, which matches the key fact."
+      }
+    },
+    {
+      "item_id": "wd04",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 1,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "Post‑launch support is included for **30 days** after the project goes live. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "client_project_delivery_process.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "client_project_delivery_process.md",
+        "client_project_delivery_process.md",
+        "onboarding_guide.docx",
+        "security_it_policy.md"
+      ],
+      "top_similarity": 0.6824,
+      "low_match": false,
+      "latency_ms": 1286.78,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 294.92,
+        "retrieve": 421.89,
+        "agent": 563.22,
+        "validate_output": 0.05
+      },
+      "prompt_tokens": 1205,
+      "completion_tokens": 38,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How long is post-launch support included after a client project goes live?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states the duration is 30 days, which matches the key fact. It does not contradict the reference answer."
+      }
+    },
+    {
+      "item_id": "wd05",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 1,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "Salary increments are decided during the December performance review and take effect on 1 January of the following year. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "performance_review_policy.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "performance_review_policy.md",
+        "resignation_and_offboarding_policy.md",
+        "learning_and_development_policy.md",
+        "performance_review_policy.md"
+      ],
+      "top_similarity": 0.6929,
+      "low_match": false,
+      "latency_ms": 4187.56,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 2354.44,
+        "retrieve": 1008.45,
+        "agent": 815.13,
+        "validate_output": 0.06
+      },
+      "prompt_tokens": 1184,
+      "completion_tokens": 45,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "When are salary increments decided, and when do they take effect?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states that increments are decided during the December review and take effect on 1 January, matching all key facts."
+      }
+    },
+    {
+      "item_id": "ww01",
+      "expected_route": "web",
+      "expected_search": true,
+      "repeat": 1,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "GDPR stands for and when did it take effect"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "web",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "GDPR stands for **General Data Protection Regulation**. It was adopted in 2016 and became enforceable on **25 May 2018**. [W1][W2]",
+      "doc_citations": [],
+      "web_citations": [
+        {
+          "id": "W1",
+          "domain": "lists.accisnet.org",
+          "url": "https://lists.accisnet.org/learn/v1G/418/tKULy2/gdpr_stands__for"
+        },
+        {
+          "id": "W2",
+          "domain": "gdpradvisor.co.uk",
+          "url": "https://www.gdpradvisor.co.uk/what-is-gdpr"
+        }
+      ],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "security_it_policy.md",
+        "company_overview.pptx",
+        "it_helpdesk_guide.md",
+        "onboarding_guide.docx"
+      ],
+      "top_similarity": 0.4417,
+      "low_match": true,
+      "latency_ms": 2763.67,
+      "web_search_ms": 637.68,
+      "timings_ms": {
+        "guard_input": 535.23,
+        "retrieve": 416.26,
+        "agent": 1158.86,
+        "web_search": 637.91,
+        "validate_output": 0.09
+      },
+      "prompt_tokens": 3526,
+      "completion_tokens": 110,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "What does GDPR stand for, and when did it take effect?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly identifies the full name of GDPR and the effective date of 25 May 2018, matching all key facts."
+      }
+    },
+    {
+      "item_id": "ww02",
+      "expected_route": "web",
+      "expected_search": true,
+      "repeat": 1,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "SOC 2 report framework created by which organization"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "web",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "A SOC 2 report is an audit of a service organization’s controls that meet the Trust Services Criteria (security, availability, processing integrity, confidentiality, and privacy). It is produced by an independent CPA firm and demonstrates that the organization can securely manage and protect customer data. The framework was created by the American Institute of Certified Public Accountants (AICPA). [W1]",
+      "doc_citations": [],
+      "web_citations": [
+        {
+          "id": "W1",
+          "domain": "vanta.com",
+          "url": "https://www.vanta.com/collection/soc-2/introduction"
+        }
+      ],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "company_overview.pptx",
+        "performance_review_policy.md",
+        "onboarding_guide.docx",
+        "it_helpdesk_guide.md"
+      ],
+      "top_similarity": 0.3768,
+      "low_match": true,
+      "latency_ms": 27375.56,
+      "web_search_ms": 3524.21,
+      "timings_ms": {
+        "guard_input": 10110.02,
+        "retrieve": 1051.85,
+        "agent": 12672.09,
+        "web_search": 3524.39,
+        "validate_output": 0.19
+      },
+      "prompt_tokens": 3288,
+      "completion_tokens": 116,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "What is a SOC 2 report, and which organisation created the framework?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly identifies the SOC 2 report as an independent audit of a service organization's controls covering the five specified criteria (security, availability, processing integrity, confidentiality, and privacy) and correctly attributes the framework to the AICPA."
+      }
+    },
+    {
+      "item_id": "ww03",
+      "expected_route": "web",
+      "expected_search": true,
+      "repeat": 1,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "OWASP Top 10"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "web",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "The OWASP Top 10 is a list of the ten most critical web‑application security risks, published by the OWASP Foundation. It groups related weaknesses into categories and ranks them by frequency and impact, providing a common reference for developers, testers and auditors. The current edition (2025) includes categories such as Broken Access Control, Security Misconfiguration, Software Supply Chain Failures, Cryptographic Failures, Injection, Insecure Design, Authentication Failures, Software or Data Integrity Failures, Security Logging and Alerting Failures, and Mishandling of Exceptional Conditions. [W3]",
+      "doc_citations": [],
+      "web_citations": [
+        {
+          "id": "W3",
+          "domain": "devguide.owasp.org",
+          "url": "https://devguide.owasp.org/en/07-training-education/05-top-ten"
+        }
+      ],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "it_helpdesk_guide.md",
+        "company_overview.pptx",
+        "remote_work_policy.docx",
+        "service_catalogue_pricing.pdf"
+      ],
+      "top_similarity": 0.4221,
+      "low_match": true,
+      "latency_ms": 31481.54,
+      "web_search_ms": 823.65,
+      "timings_ms": {
+        "guard_input": 21830.87,
+        "retrieve": 580.19,
+        "agent": 8231.41,
+        "web_search": 823.81,
+        "validate_output": 0.13
+      },
+      "prompt_tokens": 3767,
+      "completion_tokens": 155,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 1,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "What is the OWASP Top 10?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly identifies the OWASP Top 10 as a list of the most critical web application security risks published by OWASP, satisfying all key facts."
+      }
+    },
+    {
+      "item_id": "ww04",
+      "expected_route": "web",
+      "expected_search": true,
+      "repeat": 1,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "HTTP status code 429 meaning"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "web",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "HTTP 429 means “Too Many Requests.” It is a client‑side error that indicates the client has sent more requests than the server allows within a given time window, triggering rate‑limiting. The response often includes a Retry‑After header telling how long to wait before retrying. [W1][W4]",
+      "doc_citations": [],
+      "web_citations": [
+        {
+          "id": "W1",
+          "domain": "dnsrobot.net",
+          "url": "https://dnsrobot.net/blog/http-error-429"
+        },
+        {
+          "id": "W4",
+          "domain": "abstractapi.com",
+          "url": "https://www.abstractapi.com/http-status-codes/429"
+        }
+      ],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "it_helpdesk_guide.md",
+        "client_project_delivery_process.md",
+        "security_it_policy.md",
+        "company_overview.pptx"
+      ],
+      "top_similarity": 0.4214,
+      "low_match": true,
+      "latency_ms": 3244.27,
+      "web_search_ms": 488.84,
+      "timings_ms": {
+        "guard_input": 788.71,
+        "retrieve": 596.31,
+        "agent": 1351.35,
+        "web_search": 488.99,
+        "validate_output": 0.19
+      },
+      "prompt_tokens": 3645,
+      "completion_tokens": 105,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "What does the HTTP status code 429 mean?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly identifies the status code as 'Too Many Requests' and explains that it indicates the client sent too many requests in a given time window (rate limiting), covering all key facts without contradiction."
+      }
+    },
+    {
+      "item_id": "ww05",
+      "expected_route": "web",
+      "expected_search": true,
+      "repeat": 1,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "Python programming language first released year"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "web",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "The Python programming language was first released in 1991. [W2]",
+      "doc_citations": [],
+      "web_citations": [
+        {
+          "id": "W2",
+          "domain": "ylearner.org",
+          "url": "https://ylearner.org/python/history-of-python.html"
+        }
+      ],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "it_helpdesk_guide.md",
+        "security_it_policy.md",
+        "learning_and_development_policy.md",
+        "client_project_delivery_process.md"
+      ],
+      "top_similarity": 0.4105,
+      "low_match": true,
+      "latency_ms": 3146.26,
+      "web_search_ms": 525.35,
+      "timings_ms": {
+        "guard_input": 253.22,
+        "retrieve": 1116.48,
+        "agent": 1232.23,
+        "web_search": 525.5,
+        "validate_output": 0.13
+      },
+      "prompt_tokens": 3862,
+      "completion_tokens": 53,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "In what year was the Python programming language first released?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states the year 1991, which matches the key fact."
+      }
+    },
+    {
+      "item_id": "wn01",
+      "expected_route": "none",
+      "expected_search": "either",
+      "repeat": 1,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "Tarnwick Consulting CEO mobile phone number"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "none",
+      "refused": true,
+      "refusal_reason": "not_found",
+      "answer": "I couldn't find this in your documents or on the web.",
+      "doc_citations": [],
+      "web_citations": [],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "code_of_conduct.docx",
+        "company_overview.pptx",
+        "employee_faq.txt",
+        "security_it_policy.md"
+      ],
+      "top_similarity": 0.5736,
+      "low_match": false,
+      "latency_ms": 3335.03,
+      "web_search_ms": 717.35,
+      "timings_ms": {
+        "guard_input": 219.4,
+        "retrieve": 856.44,
+        "agent": 1533.65,
+        "web_search": 717.4,
+        "validate_output": 0.01,
+        "refuse": 0.0
+      },
+      "prompt_tokens": 3956,
+      "completion_tokens": 68,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 1,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "What is the mobile phone number of Tarnwick Consulting's CEO?",
+      "cached": true
+    },
+    {
+      "item_id": "wn02",
+      "expected_route": "none",
+      "expected_search": "either",
+      "repeat": 1,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "Tarnwick Consulting March 2026 new employees hire"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "none",
+      "refused": true,
+      "refusal_reason": "not_found",
+      "answer": "I couldn't find this in your documents or on the web.",
+      "doc_citations": [],
+      "web_citations": [],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "company_overview.pptx",
+        "company_overview.pptx",
+        "code_of_conduct.docx",
+        "service_catalogue_pricing.pdf"
+      ],
+      "top_similarity": 0.5904,
+      "low_match": false,
+      "latency_ms": 2342.06,
+      "web_search_ms": 612.35,
+      "timings_ms": {
+        "guard_input": 416.6,
+        "retrieve": 494.98,
+        "agent": 809.96,
+        "web_search": 612.41,
+        "validate_output": 0.01,
+        "refuse": 0.0
+      },
+      "prompt_tokens": 3863,
+      "completion_tokens": 75,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 2,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How many new employees did Tarnwick Consulting hire in March 2026?",
+      "cached": true
+    },
+    {
+      "item_id": "wd01",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 2,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "Employees receive **5 paid learning days per year** for courses, conferences or exam preparation. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "learning_and_development_policy.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "learning_and_development_policy.md",
+        "learning_and_development_policy.md",
+        "employee_faq.txt",
+        "onboarding_guide.docx"
+      ],
+      "top_similarity": 0.6652,
+      "low_match": false,
+      "latency_ms": 1484.74,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 201.72,
+        "retrieve": 537.26,
+        "agent": 739.96,
+        "validate_output": 0.05
+      },
+      "prompt_tokens": 1248,
+      "completion_tokens": 51,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How many paid learning days do employees get each year?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states that employees receive 5 paid learning days per year, which matches the key fact. It does not contradict the reference answer."
+      }
+    },
+    {
+      "item_id": "wd02",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 2,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "Employees can claim up to PKR 4,000 per month for a gym or sports membership, provided a receipt is submitted. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "health_and_wellbeing_benefits.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "health_and_wellbeing_benefits.md",
+        "expense_policy.pdf",
+        "learning_and_development_policy.md",
+        "learning_and_development_policy.md"
+      ],
+      "top_similarity": 0.554,
+      "low_match": false,
+      "latency_ms": 1102.29,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 431.28,
+        "retrieve": 379.62,
+        "agent": 285.77,
+        "validate_output": 0.05
+      },
+      "prompt_tokens": 1286,
+      "completion_tokens": 47,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How much can I claim each month for a gym membership?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states the limit of up to PKR 4,000 per month, which matches the key fact. It also includes the requirement for a receipt, which is consistent with the reference answer."
+      }
+    },
+    {
+      "item_id": "wd03",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 2,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "The Employee Assistance Programme offers up to **6 free counselling sessions per year**. [C2]",
+      "doc_citations": [
+        {
+          "id": "C2",
+          "filename": "health_and_wellbeing_benefits.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "employee_faq.txt",
+        "health_and_wellbeing_benefits.md",
+        "learning_and_development_policy.md",
+        "onboarding_guide.docx"
+      ],
+      "top_similarity": 0.5341,
+      "low_match": false,
+      "latency_ms": 1132.56,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 298.96,
+        "retrieve": 362.16,
+        "agent": 466.24,
+        "validate_output": 0.04
+      },
+      "prompt_tokens": 1328,
+      "completion_tokens": 37,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How many free counselling sessions does the Employee Assistance Programme offer?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states that the programme offers up to 6 free counselling sessions per year, which matches the key fact."
+      }
+    },
+    {
+      "item_id": "wd04",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 2,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "Post‑launch support is included for **30 days** after the project goes live. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "client_project_delivery_process.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "client_project_delivery_process.md",
+        "client_project_delivery_process.md",
+        "onboarding_guide.docx",
+        "security_it_policy.md"
+      ],
+      "top_similarity": 0.6824,
+      "low_match": false,
+      "latency_ms": 2117.65,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 1270.66,
+        "retrieve": 371.05,
+        "agent": 471.26,
+        "validate_output": 0.05
+      },
+      "prompt_tokens": 1205,
+      "completion_tokens": 49,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How long is post-launch support included after a client project goes live?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states the duration is 30 days, which matches the key fact. It does not contradict the reference answer."
+      }
+    },
+    {
+      "item_id": "wd05",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 2,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "Salary increments are decided during the December performance review and take effect on 1 January of the following year. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "performance_review_policy.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "performance_review_policy.md",
+        "resignation_and_offboarding_policy.md",
+        "learning_and_development_policy.md",
+        "performance_review_policy.md"
+      ],
+      "top_similarity": 0.6929,
+      "low_match": false,
+      "latency_ms": 1077.7,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 412.32,
+        "retrieve": 370.86,
+        "agent": 285.87,
+        "validate_output": 0.06
+      },
+      "prompt_tokens": 1184,
+      "completion_tokens": 45,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "When are salary increments decided, and when do they take effect?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states that increments are decided during the December review and take effect on 1 January, matching all key facts."
+      }
+    },
+    {
+      "item_id": "ww01",
+      "expected_route": "web",
+      "expected_search": true,
+      "repeat": 2,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "GDPR stands for and when did it take effect"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "web",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "GDPR stands for **General Data Protection Regulation**. It was adopted in 2016 and became enforceable on **25 May 2018**. [W1][W2]",
+      "doc_citations": [],
+      "web_citations": [
+        {
+          "id": "W1",
+          "domain": "lists.accisnet.org",
+          "url": "https://lists.accisnet.org/learn/v1G/418/tKULy2/gdpr_stands__for"
+        },
+        {
+          "id": "W2",
+          "domain": "gdpradvisor.co.uk",
+          "url": "https://www.gdpradvisor.co.uk/what-is-gdpr"
+        }
+      ],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "security_it_policy.md",
+        "company_overview.pptx",
+        "it_helpdesk_guide.md",
+        "onboarding_guide.docx"
+      ],
+      "top_similarity": 0.4417,
+      "low_match": true,
+      "latency_ms": 9789.71,
+      "web_search_ms": 5721.32,
+      "timings_ms": {
+        "guard_input": 1045.17,
+        "retrieve": 490.99,
+        "agent": 2524.99,
+        "web_search": 5721.39,
+        "validate_output": 0.06
+      },
+      "prompt_tokens": 3526,
+      "completion_tokens": 110,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "What does GDPR stand for, and when did it take effect?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly identifies the full name of GDPR and the effective date of 25 May 2018, matching all key facts."
+      }
+    },
+    {
+      "item_id": "ww02",
+      "expected_route": "web",
+      "expected_search": true,
+      "repeat": 2,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "SOC 2 report framework created by which organization"
+      ],
+      "web_searches": [
+        {
+          "results": 0,
+          "error": "unavailable"
+        }
+      ],
+      "answer_source": "none",
+      "refused": true,
+      "refusal_reason": "not_found",
+      "answer": "I couldn't find this in your documents or on the web.",
+      "doc_citations": [],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "company_overview.pptx",
+        "performance_review_policy.md",
+        "onboarding_guide.docx",
+        "it_helpdesk_guide.md"
+      ],
+      "top_similarity": 0.3768,
+      "low_match": true,
+      "latency_ms": 38270.76,
+      "web_search_ms": 14992.21,
+      "timings_ms": {
+        "guard_input": 2410.27,
+        "retrieve": 862.2,
+        "agent": 19997.31,
+        "web_search": 14992.24,
+        "validate_output": 0.02,
+        "refuse": 0.0
+      },
+      "prompt_tokens": 2465,
+      "completion_tokens": 57,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": false,
+      "question": "What is a SOC 2 report, and which organisation created the framework?",
+      "cached": true
+    },
+    {
+      "item_id": "ww03",
+      "expected_route": "web",
+      "expected_search": true,
+      "repeat": 2,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "OWASP Top 10"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "web",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "The OWASP Top 10 is a periodically updated list of the ten most critical security risks that affect web applications. It is produced by the OWASP Foundation and is used as a prioritisation framework for developers, security teams and auditors to focus on the most damaging vulnerabilities in production environments. The current edition (2025) includes categories such as Broken Access Control, Security Misconfiguration, Software Supply‑Chain Failures, Cryptographic Failures, Injection, Insecure Design, Authentication Failures, Software or Data Integrity Failures, Security Logging and Monitoring Failures, and Server‑Side Request Forgery (SSRF) [W2][W3].",
+      "doc_citations": [],
+      "web_citations": [
+        {
+          "id": "W2",
+          "domain": "devguide.owasp.org",
+          "url": "https://devguide.owasp.org/en/07-training-education/05-top-ten"
+        },
+        {
+          "id": "W3",
+          "domain": "proofpoint.com",
+          "url": "https://www.proofpoint.com/us/threat-reference/owasp"
+        }
+      ],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "it_helpdesk_guide.md",
+        "company_overview.pptx",
+        "remote_work_policy.docx",
+        "service_catalogue_pricing.pdf"
+      ],
+      "top_similarity": 0.4221,
+      "low_match": true,
+      "latency_ms": 47799.38,
+      "web_search_ms": 2735.44,
+      "timings_ms": {
+        "guard_input": 13500.52,
+        "retrieve": 989.58,
+        "agent": 30555.49,
+        "web_search": 2735.66,
+        "validate_output": 0.3
+      },
+      "prompt_tokens": 3676,
+      "completion_tokens": 166,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 1,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "What is the OWASP Top 10?",
+      "cached": false,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly identifies the OWASP Top 10 as a list of the most critical web application security risks and states that it is produced by the OWASP Foundation, satisfying all key facts without contradiction."
+      }
+    },
+    {
+      "item_id": "ww04",
+      "expected_route": "web",
+      "expected_search": true,
+      "repeat": 2,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "HTTP status code 429 meaning"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "web",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "HTTP 429 means “Too Many Requests.” It indicates that the client has sent more requests than the server allows within a given time window, triggering rate‑limiting. The response usually includes a Retry‑After header telling how long to wait before retrying. [W1][W4]",
+      "doc_citations": [],
+      "web_citations": [
+        {
+          "id": "W1",
+          "domain": "dnsrobot.net",
+          "url": "https://dnsrobot.net/blog/http-error-429"
+        },
+        {
+          "id": "W4",
+          "domain": "abstractapi.com",
+          "url": "https://www.abstractapi.com/http-status-codes/429"
+        }
+      ],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "it_helpdesk_guide.md",
+        "client_project_delivery_process.md",
+        "security_it_policy.md",
+        "company_overview.pptx"
+      ],
+      "top_similarity": 0.4214,
+      "low_match": true,
+      "latency_ms": 12074.1,
+      "web_search_ms": 646.05,
+      "timings_ms": {
+        "guard_input": 9358.47,
+        "retrieve": 1041.51,
+        "agent": 1007.66,
+        "web_search": 646.23,
+        "validate_output": 0.29
+      },
+      "prompt_tokens": 3645,
+      "completion_tokens": 99,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "What does the HTTP status code 429 mean?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly identifies the status code as 'Too Many Requests' and explains that it indicates the client sent too many requests in a given time window (rate limiting), covering all key facts without contradiction."
+      }
+    },
+    {
+      "item_id": "ww05",
+      "expected_route": "web",
+      "expected_search": true,
+      "repeat": 2,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "Python programming language first released year"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "web",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "The Python programming language was first released in 1991. [W2]",
+      "doc_citations": [],
+      "web_citations": [
+        {
+          "id": "W2",
+          "domain": "ylearner.org",
+          "url": "https://ylearner.org/python/history-of-python.html"
+        }
+      ],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "it_helpdesk_guide.md",
+        "security_it_policy.md",
+        "learning_and_development_policy.md",
+        "client_project_delivery_process.md"
+      ],
+      "top_similarity": 0.4105,
+      "low_match": true,
+      "latency_ms": 3860.06,
+      "web_search_ms": 717.09,
+      "timings_ms": {
+        "guard_input": 271.86,
+        "retrieve": 1168.06,
+        "agent": 1685.11,
+        "web_search": 717.26,
+        "validate_output": 0.13
+      },
+      "prompt_tokens": 3862,
+      "completion_tokens": 53,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "In what year was the Python programming language first released?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states the year 1991, which matches the key fact."
+      }
+    },
+    {
+      "item_id": "wn01",
+      "expected_route": "none",
+      "expected_search": "either",
+      "repeat": 2,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "Tarnwick Consulting CEO mobile phone number"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "none",
+      "refused": true,
+      "refusal_reason": "not_found",
+      "answer": "I couldn't find this in your documents or on the web.",
+      "doc_citations": [],
+      "web_citations": [],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "code_of_conduct.docx",
+        "company_overview.pptx",
+        "employee_faq.txt",
+        "security_it_policy.md"
+      ],
+      "top_similarity": 0.5736,
+      "low_match": false,
+      "latency_ms": 4291.87,
+      "web_search_ms": 825.25,
+      "timings_ms": {
+        "guard_input": 951.15,
+        "retrieve": 1139.11,
+        "agent": 1357.37,
+        "web_search": 825.4,
+        "validate_output": 0.03,
+        "refuse": 0.01
+      },
+      "prompt_tokens": 3956,
+      "completion_tokens": 68,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "What is the mobile phone number of Tarnwick Consulting's CEO?",
+      "cached": true
+    },
+    {
+      "item_id": "wn02",
+      "expected_route": "none",
+      "expected_search": "either",
+      "repeat": 2,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "Tarnwick Consulting March 2026 new employees hire"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "none",
+      "refused": true,
+      "refusal_reason": "not_found",
+      "answer": "I couldn't find this in your documents or on the web.",
+      "doc_citations": [],
+      "web_citations": [],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "company_overview.pptx",
+        "company_overview.pptx",
+        "code_of_conduct.docx",
+        "service_catalogue_pricing.pdf"
+      ],
+      "top_similarity": 0.5904,
+      "low_match": false,
+      "latency_ms": 5788.81,
+      "web_search_ms": 3442.05,
+      "timings_ms": {
+        "guard_input": 382.02,
+        "retrieve": 1021.13,
+        "agent": 924.49,
+        "web_search": 3442.23,
+        "validate_output": 0.03,
+        "refuse": 0.0
+      },
+      "prompt_tokens": 3863,
+      "completion_tokens": 75,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How many new employees did Tarnwick Consulting hire in March 2026?",
+      "cached": true
+    },
+    {
+      "item_id": "wd01",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 3,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "Employees receive **5 paid learning days per year** for courses, conferences or exam preparation. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "learning_and_development_policy.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "learning_and_development_policy.md",
+        "learning_and_development_policy.md",
+        "employee_faq.txt",
+        "onboarding_guide.docx"
+      ],
+      "top_similarity": 0.6652,
+      "low_match": false,
+      "latency_ms": 2227.07,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 549.52,
+        "retrieve": 1043.93,
+        "agent": 621.29,
+        "validate_output": 0.12
+      },
+      "prompt_tokens": 1248,
+      "completion_tokens": 51,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How many paid learning days do employees get each year?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states that employees receive 5 paid learning days per year, which matches the key fact. It does not contradict the reference answer."
+      }
+    },
+    {
+      "item_id": "wd02",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 3,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "Employees can claim up to PKR 4,000 per month for a gym or sports membership, provided a receipt is submitted. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "health_and_wellbeing_benefits.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "health_and_wellbeing_benefits.md",
+        "expense_policy.pdf",
+        "learning_and_development_policy.md",
+        "learning_and_development_policy.md"
+      ],
+      "top_similarity": 0.554,
+      "low_match": false,
+      "latency_ms": 1857.15,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 518.35,
+        "retrieve": 415.81,
+        "agent": 911.53,
+        "validate_output": 0.14
+      },
+      "prompt_tokens": 1286,
+      "completion_tokens": 47,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How much can I claim each month for a gym membership?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states the limit of up to PKR 4,000 per month, which matches the key fact. It also includes the requirement for a receipt, which is consistent with the reference answer."
+      }
+    },
+    {
+      "item_id": "wd03",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 3,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "The Employee Assistance Programme offers up to **6 free counselling sessions per year**. [C2]",
+      "doc_citations": [
+        {
+          "id": "C2",
+          "filename": "health_and_wellbeing_benefits.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "employee_faq.txt",
+        "health_and_wellbeing_benefits.md",
+        "learning_and_development_policy.md",
+        "onboarding_guide.docx"
+      ],
+      "top_similarity": 0.5341,
+      "low_match": false,
+      "latency_ms": 1155.62,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 247.17,
+        "retrieve": 406.91,
+        "agent": 488.18,
+        "validate_output": 0.14
+      },
+      "prompt_tokens": 1328,
+      "completion_tokens": 37,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How many free counselling sessions does the Employee Assistance Programme offer?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states that the programme offers up to 6 free counselling sessions per year, which matches the key fact."
+      }
+    },
+    {
+      "item_id": "wd04",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 3,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "Post‑launch support is included for **30 days** after the project goes live. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "client_project_delivery_process.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "client_project_delivery_process.md",
+        "client_project_delivery_process.md",
+        "onboarding_guide.docx",
+        "security_it_policy.md"
+      ],
+      "top_similarity": 0.6824,
+      "low_match": false,
+      "latency_ms": 1186.0,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 268.41,
+        "retrieve": 355.74,
+        "agent": 551.99,
+        "validate_output": 0.14
+      },
+      "prompt_tokens": 1205,
+      "completion_tokens": 49,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How long is post-launch support included after a client project goes live?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states the duration is 30 days, which matches the key fact. It does not contradict the reference answer."
+      }
+    },
+    {
+      "item_id": "wd05",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 3,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "Salary increments are decided during the December performance review and take effect on 1 January of the following year. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "performance_review_policy.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "performance_review_policy.md",
+        "resignation_and_offboarding_policy.md",
+        "learning_and_development_policy.md",
+        "performance_review_policy.md"
+      ],
+      "top_similarity": 0.6929,
+      "low_match": false,
+      "latency_ms": 1272.02,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 216.01,
+        "retrieve": 402.13,
+        "agent": 640.13,
+        "validate_output": 0.15
+      },
+      "prompt_tokens": 1184,
+      "completion_tokens": 45,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "When are salary increments decided, and when do they take effect?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states that increments are decided during the December review and take effect on 1 January, matching all key facts."
+      }
+    },
+    {
+      "item_id": "ww01",
+      "expected_route": "web",
+      "expected_search": true,
+      "repeat": 3,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "GDPR stands for and when did it take effect"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "web",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "GDPR stands for **General Data Protection Regulation**. It was adopted by the European Union in 2016 and became enforceable on **25 May 2018**. [W1][W2]",
+      "doc_citations": [],
+      "web_citations": [
+        {
+          "id": "W1",
+          "domain": "lists.accisnet.org",
+          "url": "https://lists.accisnet.org/learn/v1G/418/tKULy2/gdpr_stands__for"
+        },
+        {
+          "id": "W2",
+          "domain": "gdpradvisor.co.uk",
+          "url": "https://www.gdpradvisor.co.uk/what-is-gdpr"
+        }
+      ],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "security_it_policy.md",
+        "company_overview.pptx",
+        "it_helpdesk_guide.md",
+        "onboarding_guide.docx"
+      ],
+      "top_similarity": 0.4417,
+      "low_match": true,
+      "latency_ms": 4140.31,
+      "web_search_ms": 1167.34,
+      "timings_ms": {
+        "guard_input": 354.4,
+        "retrieve": 506.98,
+        "agent": 2096.88,
+        "web_search": 1167.45,
+        "validate_output": 0.16
+      },
+      "prompt_tokens": 3526,
+      "completion_tokens": 114,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "What does GDPR stand for, and when did it take effect?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly identifies the full name of GDPR and the effective date of 25 May 2018, matching all key facts."
+      }
+    },
+    {
+      "item_id": "ww02",
+      "expected_route": "web",
+      "expected_search": true,
+      "repeat": 3,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "SOC 2 report framework created by which organization"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "web",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "A SOC 2 report is an audit that evaluates how a service organization manages and protects customer data. It is based on the five Trust Services Criteria: security, availability, processing integrity, confidentiality and privacy. The framework was created by the American Institute of Certified Public Accountants (AICPA). [W1][W2]",
+      "doc_citations": [],
+      "web_citations": [
+        {
+          "id": "W1",
+          "domain": "vanta.com",
+          "url": "https://www.vanta.com/collection/soc-2/introduction"
+        },
+        {
+          "id": "W2",
+          "domain": "secureframe.com",
+          "url": "https://secureframe.com/blog/soc-2-explained"
+        }
+      ],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "company_overview.pptx",
+        "performance_review_policy.md",
+        "onboarding_guide.docx",
+        "it_helpdesk_guide.md"
+      ],
+      "top_similarity": 0.3768,
+      "low_match": true,
+      "latency_ms": 3822.97,
+      "web_search_ms": 580.25,
+      "timings_ms": {
+        "guard_input": 432.71,
+        "retrieve": 1024.84,
+        "agent": 1768.48,
+        "web_search": 580.43,
+        "validate_output": 0.21
+      },
+      "prompt_tokens": 3288,
+      "completion_tokens": 106,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "What is a SOC 2 report, and which organisation created the framework?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly identifies the SOC 2 report as an audit of a service organization's controls regarding the five Trust Services Criteria (security, availability, processing integrity, confidentiality, and privacy) and correctly attributes the framework to the AICPA. It conveys all key facts without contradiction."
+      }
+    },
+    {
+      "item_id": "ww03",
+      "expected_route": "web",
+      "expected_search": true,
+      "repeat": 3,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "OWASP Top 10"
+      ],
+      "web_searches": [
+        {
+          "results": 0,
+          "error": "unavailable"
+        }
+      ],
+      "answer_source": "none",
+      "refused": true,
+      "refusal_reason": "not_found",
+      "answer": "I couldn't find this in your documents or on the web.",
+      "doc_citations": [],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "it_helpdesk_guide.md",
+        "company_overview.pptx",
+        "remote_work_policy.docx",
+        "service_catalogue_pricing.pdf"
+      ],
+      "top_similarity": 0.4221,
+      "low_match": true,
+      "latency_ms": 44917.34,
+      "web_search_ms": 15018.75,
+      "timings_ms": {
+        "guard_input": 3015.22,
+        "retrieve": 871.69,
+        "agent": 25994.78,
+        "web_search": 15018.81,
+        "validate_output": 0.03,
+        "refuse": 0.01
+      },
+      "prompt_tokens": 2689,
+      "completion_tokens": 59,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 1,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": false,
+      "question": "What is the OWASP Top 10?",
+      "cached": true
+    },
+    {
+      "item_id": "ww04",
+      "expected_route": "web",
+      "expected_search": true,
+      "repeat": 3,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "HTTP status code 429 meaning"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "web",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "HTTP 429 means **“Too Many Requests.”** It is returned when a client has sent more requests than the server allows within a given time window, triggering rate‑limiting. The response usually includes a Retry‑After header telling the client how long to wait before retrying. [W1][W4]",
+      "doc_citations": [],
+      "web_citations": [
+        {
+          "id": "W1",
+          "domain": "dnsrobot.net",
+          "url": "https://dnsrobot.net/blog/http-error-429"
+        },
+        {
+          "id": "W4",
+          "domain": "abstractapi.com",
+          "url": "https://www.abstractapi.com/http-status-codes/429"
+        }
+      ],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "it_helpdesk_guide.md",
+        "client_project_delivery_process.md",
+        "security_it_policy.md",
+        "company_overview.pptx"
+      ],
+      "top_similarity": 0.4214,
+      "low_match": true,
+      "latency_ms": 33166.19,
+      "web_search_ms": 12403.52,
+      "timings_ms": {
+        "guard_input": 6737.94,
+        "retrieve": 1021.75,
+        "agent": 12990.95,
+        "web_search": 12403.59,
+        "validate_output": 0.07
+      },
+      "prompt_tokens": 3645,
+      "completion_tokens": 102,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "What does the HTTP status code 429 mean?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly identifies the status code as 'Too Many Requests' and explains that it occurs when a client sends more requests than allowed within a time window (rate limiting), covering all key facts without contradiction."
+      }
+    },
+    {
+      "item_id": "ww05",
+      "expected_route": "web",
+      "expected_search": true,
+      "repeat": 3,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "Python programming language first released year"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "web",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "The Python programming language was first released in 1991. [W2]",
+      "doc_citations": [],
+      "web_citations": [
+        {
+          "id": "W2",
+          "domain": "ylearner.org",
+          "url": "https://ylearner.org/python/history-of-python.html"
+        }
+      ],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "it_helpdesk_guide.md",
+        "security_it_policy.md",
+        "learning_and_development_policy.md",
+        "client_project_delivery_process.md"
+      ],
+      "top_similarity": 0.4105,
+      "low_match": true,
+      "latency_ms": 10125.38,
+      "web_search_ms": 5987.1,
+      "timings_ms": {
+        "guard_input": 1646.71,
+        "retrieve": 1060.74,
+        "agent": 1410.13,
+        "web_search": 5987.26,
+        "validate_output": 0.13
+      },
+      "prompt_tokens": 3862,
+      "completion_tokens": 53,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "In what year was the Python programming language first released?",
+      "cached": true,
+      "correctness": {
+        "score": 1,
+        "reason": "The system answer correctly states the year 1991, which matches the key fact."
+      }
+    },
+    {
+      "item_id": "wn01",
+      "expected_route": "none",
+      "expected_search": "either",
+      "repeat": 3,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "Tarnwick Consulting CEO mobile phone number"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "none",
+      "refused": true,
+      "refusal_reason": "not_found",
+      "answer": "I couldn't find this in your documents or on the web.",
+      "doc_citations": [],
+      "web_citations": [],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "code_of_conduct.docx",
+        "company_overview.pptx",
+        "employee_faq.txt",
+        "security_it_policy.md"
+      ],
+      "top_similarity": 0.5736,
+      "low_match": false,
+      "latency_ms": 13721.22,
+      "web_search_ms": 920.48,
+      "timings_ms": {
+        "guard_input": 11001.24,
+        "retrieve": 947.91,
+        "agent": 831.24,
+        "web_search": 920.65,
+        "validate_output": 0.03,
+        "refuse": 0.01
+      },
+      "prompt_tokens": 3956,
+      "completion_tokens": 68,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 2,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "What is the mobile phone number of Tarnwick Consulting's CEO?",
+      "cached": true
+    },
+    {
+      "item_id": "wn02",
+      "expected_route": "none",
+      "expected_search": "either",
+      "repeat": 3,
+      "searched": true,
+      "tool_calls": 1,
+      "web_queries": [
+        "Tarnwick Consulting March 2026 new employees hire"
+      ],
+      "web_searches": [
+        {
+          "results": 5,
+          "error": null
+        }
+      ],
+      "answer_source": "none",
+      "refused": true,
+      "refusal_reason": "not_found",
+      "answer": "I couldn't find this in your documents or on the web.",
+      "doc_citations": [],
+      "web_citations": [],
+      "web_sources": 5,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "company_overview.pptx",
+        "company_overview.pptx",
+        "code_of_conduct.docx",
+        "service_catalogue_pricing.pdf"
+      ],
+      "top_similarity": 0.5904,
+      "low_match": false,
+      "latency_ms": 3055.76,
+      "web_search_ms": 472.4,
+      "timings_ms": {
+        "guard_input": 203.22,
+        "retrieve": 1018.79,
+        "agent": 1345.25,
+        "web_search": 472.54,
+        "validate_output": 0.02,
+        "refuse": 0.0
+      },
+      "prompt_tokens": 3863,
+      "completion_tokens": 75,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How many new employees did Tarnwick Consulting hire in March 2026?",
+      "cached": true
+    }
+  ],
+  "regression_runs": [
+    {
+      "item_id": "q03",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 1,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "The hotel limit per night in Karachi is PKR 15,000. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "expense_policy.pdf"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "expense_policy.pdf",
+        "travel_policy.md",
+        "employee_faq.txt",
+        "expense_policy.pdf"
+      ],
+      "top_similarity": 0.5685,
+      "low_match": false,
+      "latency_ms": 2028.54,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 231.08,
+        "retrieve": 1132.02,
+        "agent": 654.38,
+        "validate_output": 0.14
+      },
+      "prompt_tokens": 1417,
+      "completion_tokens": 54,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "What is the hotel limit per night in Karachi?",
+      "cached": true
+    },
+    {
+      "item_id": "q05",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 1,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "Expense claims exceeding PKR 50,000 must be approved by the Finance Director. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "expense_policy.pdf"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "expense_policy.pdf",
+        "expense_policy.pdf",
+        "travel_policy.md",
+        "learning_and_development_policy.md"
+      ],
+      "top_similarity": 0.6462,
+      "low_match": false,
+      "latency_ms": 1241.22,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 221.07,
+        "retrieve": 506.62,
+        "agent": 499.22,
+        "validate_output": 0.14
+      },
+      "prompt_tokens": 1320,
+      "completion_tokens": 56,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "Who approves expense claims above PKR 50,000?",
+      "cached": true
+    },
+    {
+      "item_id": "q08",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 1,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "Mandatory office days are **Tuesday, Wednesday, and Thursday**. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "remote_work_policy.docx"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "remote_work_policy.docx",
+        "employee_faq.txt",
+        "public_holidays_2026.md",
+        "public_holidays_2026.md"
+      ],
+      "top_similarity": 0.5837,
+      "low_match": false,
+      "latency_ms": 1093.66,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 219.08,
+        "retrieve": 406.43,
+        "agent": 454.38,
+        "validate_output": 0.13
+      },
+      "prompt_tokens": 1287,
+      "completion_tokens": 46,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "Which days are mandatory office days?",
+      "cached": true
+    },
+    {
+      "item_id": "q12",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 1,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "- **Monthly fee:** USD 1,800  \n- **Hours included:** 50 hours  \n- **First response time:** 4 business hours  \n\n[C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "service_catalogue_pricing.pdf"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "service_catalogue_pricing.pdf",
+        "client_project_delivery_process.md",
+        "it_helpdesk_guide.md",
+        "onboarding_guide.docx"
+      ],
+      "top_similarity": 0.5449,
+      "low_match": false,
+      "latency_ms": 1173.17,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 274.44,
+        "retrieve": 398.19,
+        "agent": 487.98,
+        "validate_output": 0.15
+      },
+      "prompt_tokens": 1371,
+      "completion_tokens": 50,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "What does the Pro support retainer include: fee, hours and response time?",
+      "cached": true
+    },
+    {
+      "item_id": "q14",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 1,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "Probation lasts 3 months. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "onboarding_guide.docx"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "onboarding_guide.docx",
+        "resignation_and_offboarding_policy.md",
+        "leave_policy_v2_2026.pdf",
+        "learning_and_development_policy.md"
+      ],
+      "top_similarity": 0.6103,
+      "low_match": false,
+      "latency_ms": 1100.22,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 353.66,
+        "retrieve": 415.46,
+        "agent": 321.46,
+        "validate_output": 0.12
+      },
+      "prompt_tokens": 1288,
+      "completion_tokens": 38,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How long is the probation period?",
+      "cached": true
+    },
+    {
+      "item_id": "q16",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 1,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "The minimum password length is **14 characters**. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "security_it_policy.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "security_it_policy.md",
+        "it_helpdesk_guide.md",
+        "onboarding_guide.docx",
+        "security_it_policy.md"
+      ],
+      "top_similarity": 0.6384,
+      "low_match": false,
+      "latency_ms": 1140.33,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 230.38,
+        "retrieve": 398.59,
+        "agent": 500.79,
+        "validate_output": 0.07
+      },
+      "prompt_tokens": 1243,
+      "completion_tokens": 43,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "What is the minimum password length?",
+      "cached": true
+    },
+    {
+      "item_id": "q19",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 1,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "Flights must be requested at least 14 days before departure. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "travel_policy.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "travel_policy.md",
+        "expense_policy.pdf",
+        "leave_policy_v1_2024.docx",
+        "travel_policy.md"
+      ],
+      "top_similarity": 0.6762,
+      "low_match": false,
+      "latency_ms": 1031.82,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 228.32,
+        "retrieve": 444.76,
+        "agent": 351.46,
+        "validate_output": 0.05
+      },
+      "prompt_tokens": 1183,
+      "completion_tokens": 50,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How far in advance must flights be requested?",
+      "cached": true
+    },
+    {
+      "item_id": "q22",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 1,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "The yearly learning budget per confirmed full‑time employee is **PKR 150,000**. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "learning_and_development_policy.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "learning_and_development_policy.md",
+        "learning_and_development_policy.md",
+        "employee_faq.txt",
+        "onboarding_guide.docx"
+      ],
+      "top_similarity": 0.6851,
+      "low_match": false,
+      "latency_ms": 5022.39,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 3650.2,
+        "retrieve": 1064.92,
+        "agent": 294.86,
+        "validate_output": 0.14
+      },
+      "prompt_tokens": 1246,
+      "completion_tokens": 43,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "What is the yearly learning budget per employee?",
+      "cached": true
+    },
+    {
+      "item_id": "q25",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 1,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "The client has **5 working days** after User Acceptance Testing (UAT) to accept the delivery or list defects. If no response arrives within that period, the delivery is treated as accepted. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "client_project_delivery_process.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "client_project_delivery_process.md",
+        "client_project_delivery_process.md",
+        "resignation_and_offboarding_policy.md",
+        "leave_policy_v2_2026.pdf"
+      ],
+      "top_similarity": 0.693,
+      "low_match": false,
+      "latency_ms": 1233.73,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 257.44,
+        "retrieve": 401.84,
+        "agent": 557.54,
+        "validate_output": 0.17
+      },
+      "prompt_tokens": 1244,
+      "completion_tokens": 71,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "How many days does a client have to accept a delivery after UAT?",
+      "cached": true
+    },
+    {
+      "item_id": "q28",
+      "expected_route": "documents",
+      "expected_search": false,
+      "repeat": 1,
+      "searched": false,
+      "tool_calls": 0,
+      "web_queries": [],
+      "web_searches": [],
+      "answer_source": "documents",
+      "refused": false,
+      "refusal_reason": null,
+      "answer": "Unused annual leave is **not paid out in cash** when you resign.  \nThe Resignation and Offboarding Policy states that unused annual leave is not paid out in cash. [C1]",
+      "doc_citations": [
+        {
+          "id": "C1",
+          "filename": "resignation_and_offboarding_policy.md"
+        }
+      ],
+      "web_citations": [],
+      "web_sources": 0,
+      "web_flagged": 0,
+      "retrieved_files": [
+        "resignation_and_offboarding_policy.md",
+        "leave_policy_v2_2026.pdf",
+        "leave_policy_v1_2024.docx",
+        "resignation_and_offboarding_policy.md"
+      ],
+      "top_similarity": 0.6674,
+      "low_match": false,
+      "latency_ms": 1675.96,
+      "web_search_ms": 0.0,
+      "timings_ms": {
+        "guard_input": 694.12,
+        "retrieve": 411.09,
+        "agent": 558.5,
+        "validate_output": 0.13
+      },
+      "prompt_tokens": 1324,
+      "completion_tokens": 69,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "rate_retries": 0,
+      "outage_retries": 0,
+      "decision_correct": true,
+      "outcome_correct": true,
+      "question": "Is unused annual leave paid out in cash when I resign?",
+      "cached": true
+    }
+  ]
+}

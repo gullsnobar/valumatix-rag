@@ -34,6 +34,12 @@ Open a citation to read the original passage or web page, or see a refusal when 
 - Detect tiny or white Word text and surface a warning. Extracted text is treated as untrusted data. Upload checks reject unsupported types, mismatched binary signatures, corrupt files, and textless scans.
 - Send questions from an empty library to the model too, which can search the web. Exact duplicates get `409`, and competing versions get version and date context. The LLM client can fall back to local Ollama. A database constraint prevents duplicate records during concurrent uploads.
 
+### Agentic web search
+
+The LLM decides through tool calling whether the retrieved documents are enough or it must search the web with Tavily. Web sources are cited separately as `[W#]` and shown in the UI with their links.
+
+On a 12-question routing set asked 3 times each, the search decision was correct in **36/36** runs and every question got the same decision in all repeats (**12/12**). None of the **10** original document questions triggered a search (**0/10** over-search). Searching added **+4.5 s** to the median latency (5.8 s against 1.3 s without search). [Evaluation details](EVAL.md#agentic-web-search-assignment-07)
+
 ## Tech stack
 
 | Layer | Technology |
