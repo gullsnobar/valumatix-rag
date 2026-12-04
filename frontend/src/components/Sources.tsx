@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import type { Ref } from 'react'
-import { ChevronRight } from 'lucide-react'
-import type { RetrievedChunkOut } from '../api/types.ts'
+import { ChevronRight, ExternalLink } from 'lucide-react'
+import type { AnswerSource, RetrievedChunkOut, WebSourceOut } from '../api/types.ts'
 import { SlideOver } from './SlideOver.tsx'
 import { Badge } from './ui/Badge.tsx'
 import { Button } from './ui/Button.tsx'
@@ -26,15 +26,24 @@ function sourceLocation(chunk: RetrievedChunkOut): string {
   return chunk.page !== null ? 'page ' + chunk.page : chunk.section ?? 'document'
 }
 
-export function CitationChip({ number, source, onSelect }: {
+/** Only http(s) addresses become links. The API already drops anything else; this is a second check. */
+function isWebAddress(url: string): boolean {
+  return /^https?:\/\//i.test(url)
+}
+
+/** A citation marker: document passages show their number, web results their W id with an outline. */
+export function CitationChip({ number, source, onSelect, kind = 'document' }: {
   number: string
   source?: string
   onSelect?: () => void
+  kind?: 'document' | 'web'
 }) {
-  if (!onSelect) return <span className="citation-chip" aria-label={'Citation ' + number}>{number}</span>
+  const className = kind === 'web' ? 'citation-chip citation-chip-web' : 'citation-chip'
+  const label = kind === 'web' ? 'web source ' + number : 'source ' + number
+  if (!onSelect) return <span className={className} aria-label={'Citation, ' + label}>{number}</span>
   return (
     <Tooltip content={source}>
-      {(describedBy) => <button type="button" className="citation-chip" aria-label={'Show source ' + number}
+      {(describedBy) => <button type="button" className={className} aria-label={'Show ' + label}
         aria-describedby={describedBy} onClick={onSelect}>{number}</button>}
     </Tooltip>
   )
@@ -94,15 +103,50 @@ export function SourceRow({ chunk, expanded, onToggle, highlighted = false, rowR
   )
 }
 
-/** The collapsible "Sources found" list under an answer. */
-export function SourceList({ chunks, count, open, setOpen, registerRow }: {
+/** One web search result. All text is rendered as text; the link opens the page in a new tab. */
+export function WebSourceRow({ source, rowRef }: { source: WebSourceOut; rowRef?: Ref<HTMLLIElement> }) {
+  return (
+    <li ref={rowRef} className="source-row web-source">
+      <CitationChip kind="web" number={source.id} />
+      <span className="web-source-title" title={source.title} dir="auto">{source.title}</span>
+      {isWebAddress(source.url) && <a className="web-source-link" href={source.url} target="_blank"
+        rel="noopener noreferrer nofollow" title={'Open ' + source.domain + ' in a new tab'}>
+        <ExternalLink size={14} aria-hidden="true" />
+        <span className="sr-only">Open {source.title} on {source.domain} in a new tab</span>
+      </a>}
+      <p className="web-source-meta">
+        <span className="web-source-domain">{source.domain}</span>
+        {source.cited && <Badge tone="success">Cited</Badge>}
+        {source.flagged && <Tooltip content="This result contained instructions aimed at the AI, so its text was removed before the model saw it.">
+          {(describedBy) => <span tabIndex={0} aria-describedby={describedBy}><Badge tone="warning">Content removed</Badge></span>}
+        </Tooltip>}
+      </p>
+      <p className={source.flagged ? 'web-source-snippet muted' : 'web-source-snippet'} dir="auto">{source.snippet}</p>
+    </li>
+  )
+}
+
+function webNote(webSearched: boolean, answerSource: AnswerSource): string {
+  if (webSearched) return 'The web search returned no usable results.'
+  if (answerSource === 'documents') return 'Web search was not needed: the documents answered this.'
+  return 'The web was not searched for this question.'
+}
+
+/** The collapsible sources area under an answer: document passages and web sources, kept apart. */
+export function SourceList({ chunks, webSources, webSearched, answerSource, lowMatch, open, setOpen, registerRow }: {
   chunks: RetrievedChunkOut[]
-  count: number
+  webSources: WebSourceOut[]
+  webSearched: boolean
+  answerSource: AnswerSource
+  lowMatch: boolean
   open: boolean
   setOpen: (open: boolean) => void
-  registerRow: (chunkId: string, element: HTMLLIElement | null) => void
+  /** Rows are keyed by chunk ID for passages and by W id for web sources, which never collide. */
+  registerRow: (key: string, element: HTMLLIElement | null) => void
 }) {
   const listId = useId()
+  const documentsId = useId()
+  const webId = useId()
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
 
   function toggle(chunkId: string) {
@@ -117,15 +161,35 @@ export function SourceList({ chunks, count, open, setOpen, registerRow }: {
     <div className="sources">
       <Button variant="ghost" size="sm" icon={ChevronRight} className="sources-toggle"
         aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
-        <span>Sources found (<span className="tabular">{count}</span>)</span>
+        <span>Sources · <span className="tabular">{chunks.length}</span> {chunks.length === 1 ? 'passage' : 'passages'}
+          {' · '}<span className="tabular">{webSources.length}</span> web</span>
       </Button>
-      {open && (chunks.length > 0
-        ? <ul className="source-list" id={listId}>
-          {chunks.map((chunk) => <SourceRow key={chunk.chunk_id} chunk={chunk}
-            expanded={expanded.has(chunk.chunk_id)} onToggle={() => toggle(chunk.chunk_id)}
-            rowRef={(element) => registerRow(chunk.chunk_id, element)} />)}
-        </ul>
-        : <p className="muted text-sm" id={listId}>No sources found.</p>)}
+      {open && <div className="source-groups" id={listId}>
+        <section className="source-group" aria-labelledby={documentsId}>
+          <h3 className="source-group-title" id={documentsId}>
+            Document passages (<span className="tabular">{chunks.length}</span>)
+            {lowMatch && chunks.length > 0 && <Tooltip content="No passage closely matches the question. This is information only: the model decided whether the passages answer it.">
+              {(describedBy) => <span tabIndex={0} aria-describedby={describedBy}><Badge>Low match</Badge></span>}
+            </Tooltip>}
+          </h3>
+          {chunks.length > 0
+            ? <ul className="source-list">
+              {chunks.map((chunk) => <SourceRow key={chunk.chunk_id} chunk={chunk}
+                expanded={expanded.has(chunk.chunk_id)} onToggle={() => toggle(chunk.chunk_id)}
+                rowRef={(element) => registerRow(chunk.chunk_id, element)} />)}
+            </ul>
+            : <p className="source-group-note">No passages from your documents.</p>}
+        </section>
+        <section className="source-group" aria-labelledby={webId}>
+          <h3 className="source-group-title" id={webId}>Web sources (<span className="tabular">{webSources.length}</span>)</h3>
+          {webSources.length > 0
+            ? <ul className="source-list">
+              {webSources.map((source) => <WebSourceRow key={source.id} source={source}
+                rowRef={(element) => registerRow(source.id, element)} />)}
+            </ul>
+            : <p className="source-group-note">{webNote(webSearched, answerSource)}</p>}
+        </section>
+      </div>}
     </div>
   )
 }

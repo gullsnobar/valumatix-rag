@@ -124,6 +124,8 @@ export function InsightsPage() {
     ['p95 latency', data && latencyStat(data.p95_latency_ms)],
     ['Error rate', data && percent.format(data.error_rate)],
     ['Refusal rate', data && percent.format(data.refusal_rate)],
+    ['Web search rate', data && percent.format(data.web_search_rate)],
+    ['Avg web search', data && (data.web_search_rate > 0 ? latencyStat(data.avg_web_search_ms) : '–')],
     ['Estimated cost', data && currency.format(data.estimated_cost_usd)],
   ]
   return (

@@ -73,6 +73,19 @@ export interface RetrievedChunkOut {
   cited: boolean
 }
 
+/** A sanitised web search result. Its text is plain data: render it, never parse it as HTML. */
+export interface WebSourceOut {
+  id: string
+  title: string
+  url: string
+  domain: string
+  snippet: string
+  cited: boolean
+  flagged: boolean
+}
+
+export type AnswerSource = 'documents' | 'web' | 'documents_and_web' | 'none'
+
 export interface AskResponse {
   answer: string
   refused: boolean
@@ -86,6 +99,13 @@ export interface AskResponse {
   prompt_tokens: number
   completion_tokens: number
   request_id: string
+  answer_source: AnswerSource
+  web_searched: boolean
+  web_queries: string[]
+  web_sources: WebSourceOut[]
+  web_search_ms: number
+  tool_calls: number
+  low_match: boolean
 }
 
 export interface MetricsOut {
@@ -99,6 +119,8 @@ export interface MetricsOut {
   total_completion_tokens: number
   estimated_cost_usd: number
   provider_counts: Record<string, number>
+  web_search_rate: number
+  avg_web_search_ms: number
   window: string
 }
 
@@ -121,6 +143,7 @@ export interface HealthOut {
   database: ServiceStatus
   embedding_provider: 'ollama' | 'jina'
   embedding_service: ServiceStatus | 'configured' | 'missing_key'
+  web_search: 'ok' | 'missing_key' | 'disabled'
 }
 
 export type AskStreamEvent =

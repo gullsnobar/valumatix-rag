@@ -1,9 +1,10 @@
+// web_search runs only when the model decides to search; writing follows a search.
 const stages: Record<string, string> = {
   guard_input: 'Checking the question',
-  check_corpus: 'Checking documents',
   retrieve: 'Searching documents',
-  check_relevance: 'Checking relevance',
-  generate: 'Writing the answer',
+  agent_decide: 'Deciding whether to search the web',
+  web_search: 'Searching the web',
+  writing: 'Writing the answer',
   validate_output: 'Verifying citations',
   refuse: 'Preparing the response',
 }
