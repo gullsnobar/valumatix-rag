@@ -52,6 +52,7 @@ from app.schemas import (
     UserOut,
 )
 from app.security import SecurityHeadersMiddleware
+from app.web_search import WebSearchClient, get_web_search_client
 
 logger = logging.getLogger(__name__)
 
@@ -73,8 +74,11 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             resources.push_async_callback(embedder.aclose)
             chat = ChatClient(get_settings())
             resources.push_async_callback(chat.aclose)
+            web_search = WebSearchClient(get_settings())
+            resources.push_async_callback(web_search.aclose)
             application.state.embedding_client = embedder
             application.state.chat_client = chat
+            application.state.web_search_client = web_search
             yield
     finally:
         await engine.dispose()
@@ -202,6 +206,7 @@ Owner = Annotated[str, Depends(get_owner_id)]
 Session = Annotated[AsyncSession, Depends(get_session)]
 Embedder = Annotated[EmbeddingClient, Depends(get_embedding_client)]
 Chat = Annotated[ChatClient, Depends(get_chat_client)]
+WebSearch = Annotated[WebSearchClient, Depends(get_web_search_client)]
 ServiceSettings = Annotated[Settings, Depends(get_settings)]
 
 _COMMON_RESPONSES = {
@@ -249,6 +254,7 @@ async def get_ask_service(
     session: Session,
     embedder: Embedder,
     chat: Chat,
+    web_search: WebSearch,
     settings: ServiceSettings,
     owner_id: Owner,
 ) -> AskService:
@@ -258,7 +264,9 @@ async def get_ask_service(
     """
 
     await enforce_daily_ask_limit(session, owner_id, settings)
-    return AskService(session, embedder, chat, settings, owner_id, request.state.request_id)
+    return AskService(
+        session, embedder, chat, settings, owner_id, request.state.request_id, web_search
+    )
 
 
 Asking = Annotated[AskService, Depends(get_ask_service)]
@@ -442,7 +450,8 @@ async def root() -> RedirectResponse:
     summary="Check service readiness",
     description=(
         "Check PostgreSQL and the configured embedding provider. Ollama is pinged; "
-        "for Jina only the presence of the API key is reported, so no tokens are spent."
+        "for Jina only the presence of the API key is reported, so no tokens are spent. "
+        "web_search reports whether the tool can be offered, without calling Tavily."
     ),
     responses={
         503: {"model": HealthOut, "description": "At least one dependency is unavailable."},
@@ -479,7 +488,11 @@ async def limits(settings: ServiceSettings) -> LimitsOut:
     "/ask",
     tags=["ask"],
     summary="Ask a question",
-    description="Answer from the current owner's documents and validate source citations.",
+    description=(
+        "Answer from the current owner's documents, or from the web when the model decides, "
+        "through tool calling, that the documents do not contain the answer. Document "
+        "citations are [C#] and web citations [W#]; both are validated."
+    ),
     responses=_ASK_RESPONSES,
 )
 @_ask_limit

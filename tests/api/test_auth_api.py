@@ -16,7 +16,13 @@ from app.config import get_settings
 from app.db import AskLog, Document, SessionFactory, User
 from app.llm_client import get_chat_client, get_embedding_client
 from app.main import app
-from tests.api.support import FakeChatClient, FakeEmbeddingClient, assert_error
+from app.web_search import get_web_search_client
+from tests.api.support import (
+    FakeChatClient,
+    FakeEmbeddingClient,
+    OfflineWebSearch,
+    assert_error,
+)
 
 _PASSWORD = "sample-test-password"
 _QUESTION = "What annual leave does the policy provide?"
@@ -30,6 +36,7 @@ async def auth_api(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[tuple[httpx
     monkeypatch.setattr(get_settings(), "jwt_secret", SecretStr(token_urlsafe(48)))
     monkeypatch.setitem(app.dependency_overrides, get_embedding_client, FakeEmbeddingClient)
     monkeypatch.setitem(app.dependency_overrides, get_chat_client, FakeChatClient)
+    monkeypatch.setitem(app.dependency_overrides, get_web_search_client, OfflineWebSearch)
     async with app.router.lifespan_context(app):
         try:
             async with httpx.AsyncClient(
@@ -170,7 +177,8 @@ async def test_documents_and_answers_are_owner_scoped(
         assert_error(response, 404, "document_not_found")
     asked = await client.post("/ask", headers=owner_a, json={"question": _QUESTION})
     assert asked.status_code == 200
-    assert asked.json()["refusal_reason"] == "no_documents"
+    # Owner A has no passages, so the fake model's [C1] has nothing to point to.
+    assert asked.json()["refusal_reason"] == "ungrounded"
     assert asked.json()["chunks"] == []
     assert (await client.get(path, headers=owner_b)).status_code == 200
 
@@ -192,7 +200,7 @@ async def test_recent_metrics_are_limited_sorted_and_owner_scoped(
     assert len(rows) == 2
     assert rows[0]["created_at"] >= rows[1]["created_at"]
     assert set(rows[0]) == {"created_at", "latency_ms", "provider", "refused", "refusal_reason"}
-    assert rows[0]["refused"] is True and rows[0]["refusal_reason"] == "no_documents"
+    assert rows[0]["refused"] is True and rows[0]["refusal_reason"] == "ungrounded"
     limited = await client.get("/metrics/recent?limit=1", headers=owner_a)
     assert limited.status_code == 200
     assert limited.json() == rows[:1]

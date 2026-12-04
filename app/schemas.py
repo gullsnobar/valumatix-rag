@@ -26,6 +26,10 @@ _ERROR_EXAMPLE = {
 ServiceStatus = Literal["ok", "unavailable"]
 # Jina is not called by health checks, so only whether its key is set can be reported.
 EmbeddingStatus = Literal["ok", "unavailable", "configured", "missing_key"]
+# Tavily is not called by health checks either: "ok" means enabled with a key set.
+WebSearchHealth = Literal["ok", "missing_key", "disabled"]
+# Where a validated answer came from, judged by the kinds of citation it kept.
+AnswerSource = Literal["documents", "web", "documents_and_web", "none"]
 _EMAIL_ATOM = r"[a-z0-9!#$%&'*+/=?^_\x60{|}~-]+"
 _DOMAIN_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 _EMAIL_ADDRESS = re.compile(
@@ -199,18 +203,21 @@ class HealthOut(BaseModel):
                     "database": "ok",
                     "embedding_provider": "ollama",
                     "embedding_service": "ok",
+                    "web_search": "ok",
                 },
                 {
                     "status": "ok",
                     "database": "ok",
                     "embedding_provider": "jina",
                     "embedding_service": "configured",
+                    "web_search": "missing_key",
                 },
                 {
                     "status": "unavailable",
                     "database": "ok",
                     "embedding_provider": "ollama",
                     "embedding_service": "unavailable",
+                    "web_search": "disabled",
                 },
             ]
         }
@@ -227,6 +234,13 @@ class HealthOut(BaseModel):
             "(configured or missing_key). Jina is not called, so no tokens are spent."
         )
     )
+    web_search: WebSearchHealth = Field(
+        description=(
+            "Whether the web_search tool can be offered to the model: ok (enabled and "
+            "TAVILY_API_KEY set), missing_key, or disabled. Tavily is not called. Web search is "
+            "optional, so it does not change the overall status."
+        )
+    )
 
 
 class LimitsOut(BaseModel):
@@ -239,7 +253,10 @@ class AskRequest(BaseModel):
     """Accept a single question and an optional retrieval limit."""
 
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = Field(
-        description="Question to answer from the current owner's documents.",
+        description=(
+            "Question to answer from the current owner's documents, or from the web when the "
+            "model decides the documents do not contain the answer."
+        ),
         examples=["How many annual leave days do employees get?"],
     )
     top_k: int | None = Field(default=None, ge=1, le=10, description="Maximum sources to retrieve.")
@@ -282,6 +299,21 @@ class RetrievedChunkOut(BaseModel):
     cited: bool
 
 
+class WebSourceOut(BaseModel):
+    """Expose a sanitised web search result and whether the answer cited it."""
+
+    id: str = Field(description="Citation marker without brackets.", examples=["W1"])
+    title: str
+    url: str = Field(description="The result's http or https address.")
+    domain: str
+    snippet: str = Field(description="Cleaned page text, at most 800 characters.")
+    cited: bool
+    flagged: bool = Field(
+        description="True when the result contained instructions aimed at the AI and its text "
+        "was replaced."
+    )
+
+
 _LEAVE_SOURCE = {
     "chunk_id": "632b4876-32b3-4e1d-b826-3879b63ed92a",
     "document_id": "c034638b-64db-4c5d-8298-c10192d4772b",
@@ -316,10 +348,17 @@ class AskResponse(BaseModel):
                     "retrieved_count": 1,
                     "provider": "groq",
                     "model": "openai/gpt-oss-20b",
-                    "timings_ms": {"retrieve": 140.3, "generate": 310.5},
+                    "timings_ms": {"retrieve": 140.3, "agent": 610.5},
                     "prompt_tokens": 715,
                     "completion_tokens": 18,
                     "request_id": "518c9510-a3cf-4493-9260-92637bf6ff89",
+                    "answer_source": "documents",
+                    "web_searched": False,
+                    "web_queries": [],
+                    "web_sources": [],
+                    "web_search_ms": 0.0,
+                    "tool_calls": 0,
+                    "low_match": False,
                 }
             ]
         }
@@ -337,6 +376,20 @@ class AskResponse(BaseModel):
     prompt_tokens: int
     completion_tokens: int
     request_id: str
+    answer_source: AnswerSource = Field(
+        description="documents, web, or documents_and_web from the kept citations; none if refused."
+    )
+    web_searched: bool = Field(description="True when the web_search tool actually ran.")
+    web_queries: list[str] = Field(description="Queries the model chose, in order.")
+    web_sources: list[WebSourceOut] = Field(description="Sanitised results of every search run.")
+    web_search_ms: float = Field(description="Total time spent in web search requests.")
+    tool_calls: int = Field(description="Number of tool calls the model made.")
+    low_match: bool = Field(
+        description=(
+            "Informational: no retrieved passage reached MIN_SIMILARITY. It never routes or "
+            "refuses; the model decides whether the passages answer the question."
+        )
+    )
 
 
 class MetricsOut(BaseModel):
@@ -352,6 +405,12 @@ class MetricsOut(BaseModel):
     total_completion_tokens: int
     estimated_cost_usd: float
     provider_counts: dict[str, int]
+    web_search_rate: float = Field(
+        description="Fraction of requests in which the web was searched."
+    )
+    avg_web_search_ms: float = Field(
+        description="Average web search time over the requests that searched."
+    )
     window: str
 
 

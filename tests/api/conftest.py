@@ -10,16 +10,21 @@ from sqlalchemy import delete
 from app.db import AskLog, Document, SessionFactory
 from app.llm_client import get_embedding_client
 from app.main import app, get_owner_id
-from tests.api.support import FakeEmbeddingClient
+from app.web_search import get_web_search_client
+from tests.api.support import FakeEmbeddingClient, OfflineWebSearch
 
 
 @pytest.fixture
 async def document_api() -> AsyncIterator[tuple[httpx.AsyncClient, str]]:
-    """Start the app and isolate each test by a unique owner that is cleaned up."""
+    """Start the app and isolate each test by a unique owner that is cleaned up.
+
+    Web search is unavailable unless a test installs its own client, so nothing reaches Tavily.
+    """
 
     owner_id = f"test-{uuid4()}"
     app.dependency_overrides[get_owner_id] = lambda: owner_id
     app.dependency_overrides[get_embedding_client] = FakeEmbeddingClient
+    app.dependency_overrides[get_web_search_client] = OfflineWebSearch
     try:
         async with app.router.lifespan_context(app):
             try:
@@ -35,3 +40,4 @@ async def document_api() -> AsyncIterator[tuple[httpx.AsyncClient, str]]:
     finally:
         app.dependency_overrides.pop(get_owner_id, None)
         app.dependency_overrides.pop(get_embedding_client, None)
+        app.dependency_overrides.pop(get_web_search_client, None)

@@ -52,11 +52,16 @@ async def _ask(client: httpx.AsyncClient, question: str = _QUESTION) -> AskRespo
     return AskResponse.model_validate_json(response.content)
 
 
-async def test_no_documents(ask_api: tuple[httpx.AsyncClient, FakeChatClient]) -> None:
-    """Refuse with the expected reason for an empty owner corpus."""
+async def test_no_documents_still_reach_the_model(
+    ask_api: tuple[httpx.AsyncClient, FakeChatClient],
+) -> None:
+    """Let the model decide even without documents. Its citation of a missing passage fails."""
 
-    result = await _ask(ask_api[0])
-    assert result.refused and result.refusal_reason == "no_documents"
+    client, fake = ask_api
+    result = await _ask(client)
+    assert len(fake.requests) == 1
+    assert result.chunks == [] and result.retrieved_count == 0
+    assert result.refused and result.refusal_reason == "ungrounded"
 
 
 async def test_grounded_answer(
@@ -77,7 +82,7 @@ async def test_grounded_answer(
     ("answer", "reason"),
     [
         ("Annual leave is 28 days. [C7]", "ungrounded"),
-        ("NOT_IN_DOCUMENTS", "not_in_documents"),
+        ("NOT_FOUND", "not_found"),
         (SYSTEM_PROMPT_CANARY + " [C1]", "output_blocked"),
     ],
 )
@@ -125,8 +130,8 @@ async def test_deleted_document_is_not_retrieved(
     client = ask_api[0]
     assert (await client.delete(f"/documents/{indexed_document}")).status_code == 204
     result = await _ask(client)
-    assert result.refused and result.refusal_reason == "no_documents"
     assert not result.chunks
+    assert result.refused and result.refusal_reason == "ungrounded"
 
 
 def _events(response: httpx.Response) -> list[tuple[str, dict]]:
@@ -174,7 +179,7 @@ async def test_metrics(
 
     client, fake = ask_api
     await _ask(client)
-    fake.text = "NOT_IN_DOCUMENTS"
+    fake.text = "NOT_FOUND"
     await _ask(client)
     fake.fail = True
     failed = await client.post("/ask", json={"question": _QUESTION})

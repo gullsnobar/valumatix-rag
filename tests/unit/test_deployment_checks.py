@@ -28,6 +28,7 @@ def _production(**values: object) -> Settings:
             "serverless": True,
             "min_similarity": 0.314,
             "cors_origins": "https://policydesk.vercel.app",
+            "tavily_api_key": "tvly-test-key",
             **values,
         }
     )
@@ -65,12 +66,13 @@ def test_production_settings_report_nothing(monkeypatch: pytest.MonkeyPatch) -> 
     [
         ({"jina_api_key": None}, "JINA_API_KEY is not set"),
         ({"min_similarity": 0.45}, "Jina embeddings need 0.314"),
+        ({"tavily_api_key": None}, "TAVILY_API_KEY is not set"),
     ],
 )
 def test_jina_settings_are_checked(
     monkeypatch: pytest.MonkeyPatch, values: dict[str, object], expected: str
 ) -> None:
-    """Report a missing Jina key and the bge-m3 relevance gate left in place."""
+    """Report a missing Jina or Tavily key and the bge-m3 low-match level left in place."""
 
     monkeypatch.setenv("VERCEL", "1")
     assert any(expected in problem for problem in deployment_problems(_production(**values)))

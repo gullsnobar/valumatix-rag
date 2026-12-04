@@ -159,7 +159,20 @@ class AskLog(Base):
     completion_tokens: Mapped[int]
     retrieved_count: Mapped[int]
     timings_ms: Mapped[dict[str, float]] = mapped_column(JSONB)
+    # The query and the web results are not stored, only whether and how long the web was searched.
+    web_searched: Mapped[bool] = mapped_column(default=False, server_default=sql_text("false"))
+    web_search_ms: Mapped[float] = mapped_column(default=0.0, server_default=sql_text("0"))
+    answer_source: Mapped[str | None] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# Columns added after the first release. create_all does not alter existing tables.
+_ADDED_COLUMNS = (
+    "ALTER TABLE documents ADD COLUMN IF NOT EXISTS doc_header TEXT",
+    "ALTER TABLE ask_logs ADD COLUMN IF NOT EXISTS web_searched BOOLEAN NOT NULL DEFAULT false",
+    "ALTER TABLE ask_logs ADD COLUMN IF NOT EXISTS web_search_ms FLOAT NOT NULL DEFAULT 0",
+    "ALTER TABLE ask_logs ADD COLUMN IF NOT EXISTS answer_source VARCHAR(32)",
+)
 
 
 @contextmanager
@@ -181,9 +194,8 @@ async def init_db() -> None:
             await connection.execute(sql_text("CREATE EXTENSION IF NOT EXISTS vector"))
             # Alembic migrations are outside this project's scope. Create tables at startup.
             await connection.run_sync(Base.metadata.create_all)
-            await connection.execute(
-                sql_text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS doc_header TEXT")
-            )
+            for statement in _ADDED_COLUMNS:
+                await connection.execute(sql_text(statement))
 
 
 _SCHEMA_RETRY_SECONDS = 5.0

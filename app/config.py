@@ -15,7 +15,7 @@ PUBLIC_OWNER_ID: Final = "public"
 EXAMPLE_SIGNING_KEY: Final = "change_me_to_a_long_random_string"
 MIN_SIGNING_KEY_CHARS: Final = 32
 _LOCAL_HOSTS: Final = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})
-# The relevance gate measured for jina-embeddings-v3; see EVAL.md.
+# The low-match level measured for jina-embeddings-v3; see EVAL.md.
 _JINA_MIN_SIMILARITY: Final = 0.314
 # libpq options that asyncpg rejects as unknown connection arguments.
 _LIBPQ_ONLY_PARAMETERS: Final = frozenset({"sslmode", "channel_binding"})
@@ -112,9 +112,23 @@ class Settings(BaseSettings):
     retrieval_mode: Literal["dense", "hybrid"] = "hybrid"
     candidate_k: int = Field(default=20, gt=0)
     rrf_k: int = Field(default=60, ge=0)
+    # Informational only: answers whose best passage scores below this are flagged "low match" in
+    # the UI. It never refuses or routes a question; the model decides that through tool calling.
     min_similarity: float = Field(default=0.45, ge=-1, le=1)
     max_question_chars: int = Field(default=1000, gt=0)
     llm_temperature: float = 0.1
+
+    # Agentic web search through Tavily. Without a key the tool is not offered to the model.
+    web_search_enabled: bool = True
+    tavily_api_key: SecretStr | None = None
+    tavily_base_url: str = "https://api.tavily.com"
+    tavily_max_results: int = Field(default=5, ge=1, le=20)
+    tavily_search_depth: Literal["basic", "advanced"] = "basic"
+    # The time budget for one search, including retries.
+    web_search_timeout_seconds: float = Field(default=15.0, gt=0)
+    # A safety cap on the tool loop, not a routing rule: the model still decides whether to
+    # search. Once the cap is reached, the tool is no longer offered for that question.
+    max_web_searches_per_question: int = Field(default=2, ge=0)
     rate_limit_ask: str = "20/minute"
     rate_limit_upload: str = "30/minute"
     rate_limit_login: str = "10/minute"
@@ -159,6 +173,14 @@ class Settings(BaseSettings):
         """Return the slowapi rule for MAX_SIGNUPS_PER_IP_PER_HOUR."""
 
         return f"{self.max_signups_per_ip_per_hour}/hour"
+
+    @property
+    def tavily_key(self) -> str | None:
+        """Return the Tavily API key, or None when it is unset or blank."""
+
+        if self.tavily_api_key is None:
+            return None
+        return self.tavily_api_key.get_secret_value().strip() or None
 
     @property
     def max_upload_bytes(self) -> int:
@@ -217,8 +239,10 @@ def deployment_problems(settings: Settings) -> list[str]:
     if settings.embed_provider == "jina" and settings.min_similarity != _JINA_MIN_SIMILARITY:
         problems.append(
             f"MIN_SIMILARITY is {settings.min_similarity}; "
-            f"Jina embeddings need {_JINA_MIN_SIMILARITY}."
+            f"Jina embeddings need {_JINA_MIN_SIMILARITY} for an accurate low-match label."
         )
+    if settings.web_search_enabled and settings.tavily_key is None:
+        problems.append("TAVILY_API_KEY is not set, so the model cannot search the web.")
     if all(urlsplit(origin).hostname in _LOCAL_HOSTS for origin in settings.cors_origin_list):
         problems.append(
             "CORS_ORIGINS has no deployed frontend URL. Set it to the frontend address."

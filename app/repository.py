@@ -230,6 +230,8 @@ async def compute_metrics(session: AsyncSession, owner_id: str) -> MetricsOut:
         func.avg(AskLog.latency_ms).label("average"),
         func.sum(AskLog.prompt_tokens).label("prompt"),
         func.sum(AskLog.completion_tokens).label("completion"),
+        func.count(AskLog.id).filter(AskLog.web_searched).label("web_searches"),
+        func.avg(AskLog.web_search_ms).filter(AskLog.web_searched).label("web_ms"),
     ).where(*filters)
     providers = (
         select(AskLog.provider, func.count(AskLog.id))
@@ -259,5 +261,7 @@ async def compute_metrics(session: AsyncSession, owner_id: str) -> MetricsOut:
         total_completion_tokens=completion_tokens,
         estimated_cost_usd=cost,
         provider_counts=provider_counts,
+        web_search_rate=summary["web_searches"] / total if total else 0.0,
+        avg_web_search_ms=round(summary["web_ms"] or 0.0, 2),
         window="last_7_days",
     )

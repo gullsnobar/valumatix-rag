@@ -7,7 +7,7 @@ from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from contextlib import aclosing
 from dataclasses import dataclass
 from math import isfinite
-from typing import Final, Literal, Self, TypedDict, cast
+from typing import Final, Literal, NotRequired, Self, TypedDict, cast
 
 import httpx
 from starlette.requests import Request
@@ -35,6 +35,34 @@ _JINA_TASKS: Final[dict[EmbeddingKind, str]] = {
 }
 GROQ_FALLBACK: Final = "groq-fallback"
 _THINKING = re.compile(r"<think>.*?(?:</think>|$)\s*", re.S)
+WEB_SEARCH_TOOL_NAME: Final = "web_search"
+MAX_WEB_QUERY_CHARS: Final = 200
+# The only tool offered to the model. Calling it is the model's decision (tool_choice "auto");
+# no threshold or keyword rule in this service decides whether to search.
+WEB_SEARCH_TOOL: Final[dict[str, object]] = {
+    "type": "function",
+    "function": {
+        "name": WEB_SEARCH_TOOL_NAME,
+        "description": (
+            "Search the public web. Use ONLY when the provided company documents do not contain "
+            "the information needed to answer. Do not use it for questions the documents answer."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": (
+                        f"A short, specific search query of 1 to {MAX_WEB_QUERY_CHARS} characters."
+                    ),
+                }
+            },
+            "required": ["query"],
+            "additionalProperties": False,
+        },
+    },
+}
+ToolChoice = Literal["auto", "none"]
 
 
 class EmbeddingClient:
@@ -166,10 +194,12 @@ def get_embedding_client(request: Request) -> EmbeddingClient:
 
 
 class Message(TypedDict):
-    """Represent a text message in the OpenAI chat format."""
+    """Represent a message in the OpenAI chat format, including tool calls and tool results."""
 
     role: str
     content: str
+    tool_calls: NotRequired[list[dict[str, object]]]
+    tool_call_id: NotRequired[str]
 
 
 @dataclass(frozen=True)
@@ -181,6 +211,73 @@ class ChatResult:
     model: str
     prompt_tokens: int
     completion_tokens: int
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    """A tool call requested by the model, with validated arguments or an error for the model."""
+
+    id: str
+    name: str
+    arguments: dict[str, object]
+    error: str | None = None
+
+    def wire(self) -> dict[str, object]:
+        """Return the call in the OpenAI format, to replay it in the next request."""
+
+        return {
+            "id": self.id,
+            "type": "function",
+            "function": {"name": self.name, "arguments": json.dumps(self.arguments)},
+        }
+
+
+@dataclass(frozen=True)
+class ToolChatResult:
+    """Store the model's text or tool calls, the provider that answered, and token counts."""
+
+    text: str
+    tool_calls: list[ToolCall]
+    provider: str
+    model: str
+    prompt_tokens: int
+    completion_tokens: int
+
+
+def parse_tool_call(raw: object, index: int) -> ToolCall:
+    """Validate one tool call. Invalid input becomes an error message for the model, not a raise.
+
+    The only tool is web_search, with one string argument, "query", of 1 to 200 characters.
+    Other keys in the arguments are ignored.
+    """
+
+    entry = raw if isinstance(raw, dict) else {}
+    call_id = entry.get("id")
+    if not isinstance(call_id, str) or not call_id:
+        call_id = f"call_{index}"
+    function = entry.get("function")
+    function = function if isinstance(function, dict) else {}
+    name = function.get("name")
+    if name != WEB_SEARCH_TOOL_NAME:
+        label = name[:64] if isinstance(name, str) and name else "unknown"
+        return ToolCall(
+            call_id, label, {}, f"Unknown tool. The only tool is {WEB_SEARCH_TOOL_NAME}."
+        )
+    arguments = function.get("arguments")
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments) if arguments.strip() else {}
+        except ValueError:
+            arguments = None
+    query = arguments.get("query") if isinstance(arguments, dict) else None
+    if not isinstance(query, str) or not 1 <= len(query.strip()) <= MAX_WEB_QUERY_CHARS:
+        return ToolCall(
+            call_id,
+            name,
+            {},
+            f'Invalid arguments. Send {{"query": "..."}} of 1 to {MAX_WEB_QUERY_CHARS} characters.',
+        )
+    return ToolCall(call_id, name, {"query": query.strip()})
 
 
 class ChatStream(AsyncIterator[str]):
@@ -239,6 +336,41 @@ class ChatClient:
                 payload = response.json()
                 text = _completion_text(payload)
                 return self._result(text, provider, model, messages, payload.get("usage"))
+            except _CHAT_FAILURES as exc:
+                logger.warning("Chat provider %s failed (%s)", provider, type(exc).__name__)
+        raise ExternalServiceError("Language model unavailable")
+
+    async def complete_with_tools(
+        self,
+        messages: list[Message],
+        tools: list[dict[str, object]],
+        tool_choice: ToolChoice,
+        *,
+        max_tokens: int | None = None,
+        temperature: float | None = None,
+    ) -> ToolChatResult:
+        """Return text or tool calls from the first available provider.
+
+        The OpenAI-compatible "tools" parameter is sent to Groq and to the fallback provider
+        alike. With no tools, the request is a plain completion. Retries and fallback work as in
+        complete().
+        """
+
+        max_tokens = self._settings.llm_max_tokens if max_tokens is None else max_tokens
+        temperature = self._settings.llm_temperature if temperature is None else temperature
+        providers = self._providers()
+        for index, (provider, model) in enumerate(providers):
+            payload = self._payload(provider, model, messages, max_tokens, temperature)
+            if tools:
+                payload["tools"] = tools
+                payload["tool_choice"] = tool_choice
+            try:
+                response = await self._send(provider, payload, final=index == len(providers) - 1)
+                body = response.json()
+                text, calls = _tool_completion(body)
+                prompt, completion = _usage(text, messages, body.get("usage"))
+                logger.info("Chat answered via %s with %d tool calls", provider, len(calls))
+                return ToolChatResult(text, calls, provider, model, prompt, completion)
             except _CHAT_FAILURES as exc:
                 logger.warning("Chat provider %s failed (%s)", provider, type(exc).__name__)
         raise ExternalServiceError("Language model unavailable")
@@ -423,15 +555,22 @@ class ChatClient:
     def _result(
         text: str, provider: str, model: str, messages: list[Message], usage: object
     ) -> ChatResult:
-        counts = usage if isinstance(usage, dict) else {}
-        prompt = counts.get("prompt_tokens")
-        completion = counts.get("completion_tokens")
-        if not isinstance(prompt, int):
-            prompt = round(1.3 * sum(len(message["content"].split()) for message in messages))
-        if not isinstance(completion, int):
-            completion = round(1.3 * len(text.split()))
+        prompt, completion = _usage(text, messages, usage)
         logger.info("Chat answered via %s", provider)
         return ChatResult(text, provider, model, prompt, completion)
+
+
+def _usage(text: str, messages: list[Message], usage: object) -> tuple[int, int]:
+    """Return reported token counts, or estimates when the provider omits them."""
+
+    counts = usage if isinstance(usage, dict) else {}
+    prompt = counts.get("prompt_tokens")
+    completion = counts.get("completion_tokens")
+    if not isinstance(prompt, int):
+        prompt = round(1.3 * sum(len(message["content"].split()) for message in messages))
+    if not isinstance(completion, int):
+        completion = round(1.3 * len(text.split()))
+    return prompt, completion
 
 
 def _completion_text(payload: object) -> str:
@@ -444,6 +583,25 @@ def _completion_text(payload: object) -> str:
                 if isinstance(text, str) and (answer := _THINKING.sub("", text)).strip():
                     return answer
     raise ValueError("Empty or malformed chat completion")
+
+
+def _tool_completion(payload: object) -> tuple[str, list[ToolCall]]:
+    """Read the text and validated tool calls of a completion that may call tools."""
+
+    choices = payload.get("choices") if isinstance(payload, dict) else None
+    first = choices[0] if isinstance(choices, list) and choices else None
+    message = first.get("message") if isinstance(first, dict) else None
+    if not isinstance(message, dict):
+        raise ValueError("Malformed chat completion")
+    content = message.get("content")
+    text = _THINKING.sub("", content) if isinstance(content, str) else ""
+    raw_calls = message.get("tool_calls") or []
+    if not isinstance(raw_calls, list):
+        raise ValueError("Malformed tool calls")
+    calls = [parse_tool_call(raw, index) for index, raw in enumerate(raw_calls, 1)]
+    if not text.strip() and not calls:
+        raise ValueError("Empty chat completion")
+    return text, calls
 
 
 def get_chat_client(request: Request) -> ChatClient:

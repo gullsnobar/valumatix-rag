@@ -11,6 +11,7 @@ from app.db import database_errors
 from app.errors import ExternalServiceError
 from app.llm_client import EmbeddingClient
 from app.schemas import HealthOut
+from app.web_search import web_search_status
 
 _READY_EMBEDDING_STATUSES: Final = frozenset({"ok", "configured"})
 
@@ -18,7 +19,11 @@ _READY_EMBEDDING_STATUSES: Final = frozenset({"ok", "configured"})
 async def check_health(
     session: AsyncSession, embedder: EmbeddingClient, settings: Settings
 ) -> HealthOut:
-    """Check PostgreSQL and the configured embedding provider concurrently."""
+    """Check PostgreSQL and the configured embedding provider concurrently.
+
+    Web search is reported from the settings alone, so the check makes no paid Tavily call. It
+    is optional and does not change the overall status.
+    """
 
     database_ok, embedding_status = await asyncio.gather(
         _check_database(session), embedder.check_health()
@@ -29,6 +34,7 @@ async def check_health(
         database="ok" if database_ok else "unavailable",
         embedding_provider=settings.embed_provider,
         embedding_service=embedding_status,
+        web_search=web_search_status(settings),
     )
 
 

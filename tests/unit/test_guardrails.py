@@ -7,6 +7,7 @@ import pytest
 from app.config import get_settings
 from app.guardrails import (
     SYSTEM_PROMPT_CANARY,
+    answer_source,
     check_answer,
     check_question,
     extract_citations,
@@ -144,3 +145,67 @@ def test_normalize_citations_removes_unknown_ids_and_preserves_prose() -> None:
         ["C9"],
     )
     assert extract_citations("Sources: C1, C2\nThis is a middle label.") == []
+
+
+def _chunks(*indexes: int) -> list[RetrievedChunk]:
+    return [
+        RetrievedChunk(
+            UUID(int=index),
+            UUID(int=100),
+            "policy.pdf",
+            1,
+            None,
+            index,
+            "Leave",
+            0.8,
+            citation_id=f"C{index}",
+        )
+        for index in indexes
+    ]
+
+
+def test_mixed_document_and_web_citations_are_validated_separately() -> None:
+    """Keep [C#] only for retrieved passages and [W#] only for returned web results."""
+
+    answer = "Leave is 21 days. [C1][C7] GDPR took effect in 2018. [W2][W9]\nSources: W1, C2"
+    clean, valid, invalid = validate_citations(answer, _chunks(1, 2), ["W1", "W2"])
+    assert clean == "Leave is 21 days. [C1] GDPR took effect in 2018. [W2]\n[W1][C2]"
+    assert valid == ["C1", "W2", "W1", "C2"]
+    assert invalid == ["C7", "W9"]
+
+
+def test_web_citations_without_a_search_are_removed() -> None:
+    """Strip [W1] when no web search returned it, leaving nothing to ground the answer."""
+
+    clean, valid, invalid = validate_citations("GDPR took effect in 2018. [W1]", _chunks(1))
+    assert (clean, valid, invalid) == ("GDPR took effect in 2018.", [], ["W1"])
+
+
+@pytest.mark.parametrize(
+    ("rendered", "canonical"),
+    [
+        ("Claim. [W1, W2]", "Claim. [W1][W2]"),
+        ("Claim. (W1)", "Claim. [W1]"),
+        ("Claim. 【W2†gdpr.eu】", "Claim. [W2]"),
+        ("Claim. [w1; C1]", "Claim. [W1][C1]"),
+    ],
+)
+def test_web_citation_formats_are_normalized(rendered: str, canonical: str) -> None:
+    """Accept the same tolerant formats for web citations as for document citations."""
+
+    assert validate_citations(rendered, _chunks(1), ["W1", "W2"])[0] == canonical
+
+
+@pytest.mark.parametrize(
+    ("citations", "source"),
+    [
+        (["C1", "C2"], "documents"),
+        (["W1"], "web"),
+        (["C1", "W1"], "documents_and_web"),
+        ([], "none"),
+    ],
+)
+def test_answer_source(citations: list[str], source: str) -> None:
+    """Name the answer's source from the kinds of citation it kept."""
+
+    assert answer_source(citations) == source

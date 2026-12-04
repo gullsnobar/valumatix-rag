@@ -175,4 +175,6 @@ async def test_jina_health_does_not_call_the_api(
         "database": "ok",
         "embedding_provider": "jina",
         "embedding_service": service,
+        # Web search is optional, so a missing Tavily key never changes the overall status.
+        "web_search": "missing_key",
     }

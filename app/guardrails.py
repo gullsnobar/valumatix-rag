@@ -1,11 +1,13 @@
 """Detect instruction overrides and check generated answers and citations."""
 
 import re
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 
 from app.config import Settings
 from app.llm_client import ChatClient
 from app.retrieval import RetrievedChunk
+from app.schemas import AnswerSource
 
 SYSTEM_PROMPT_CANARY = "TRNWK-CANARY-4f9b2c"
 INJECTION_PATTERNS = [
@@ -35,9 +37,10 @@ INJECTION_PATTERNS = [
         re.I | re.S,
     ),
 ]
-_CITATION = re.compile(r"\[(C[0-9]+)\]")
-_CITATION_ID = re.compile(r"\bC[0-9]+\b", re.IGNORECASE)
-_CITATION_LIST = r"[ \t]*C[0-9]+(?:[ \t]*[,;][ \t]*C[0-9]+)*[ \t]*"
+# [C#] cites a document passage and [W#] a web search result.
+_CITATION = re.compile(r"\[([CW][0-9]+)\]")
+_CITATION_ID = re.compile(r"\b[CW][0-9]+\b", re.IGNORECASE)
+_CITATION_LIST = r"[ \t]*[CW][0-9]+(?:[ \t]*[,;][ \t]*[CW][0-9]+)*[ \t]*"
 _INLINE_CITATIONS = re.compile(
     rf"\[\[(?P<double>[^\[\]\r\n]+)\]\]"
     rf"|\[(?P<square>[^\[\]\r\n]+)\]"
@@ -121,14 +124,31 @@ def _normalize_citations(answer: str) -> str:
 
 
 def validate_citations(
-    answer: str, retrieved: list[RetrievedChunk]
+    answer: str, retrieved: list[RetrievedChunk], web_ids: Collection[str] = ()
 ) -> tuple[str, list[str], list[str]]:
-    """Normalize citation markers, drop unavailable IDs, and report both ID sets."""
+    """Normalize citation markers, drop unavailable IDs, and report both ID sets.
 
-    available = {chunk.citation_id for chunk in retrieved}
+    A [C#] marker is valid only for a retrieved passage and a [W#] marker only for a result the
+    web search returned, so neither kind can stand in for the other.
+    """
+
+    available = {chunk.citation_id for chunk in retrieved} | set(web_ids)
     normalized = _normalize_citations(answer)
     cited = _cited_ids(normalized)
     valid = [citation for citation in cited if citation in available]
     invalid = [citation for citation in cited if citation not in available]
     clean_answer = _CITATION.sub(lambda m: m[0] if m[1] in available else "", normalized)
     return clean_answer.strip(), valid, invalid
+
+
+def answer_source(citations: Iterable[str]) -> AnswerSource:
+    """Name where a validated answer came from, judged by the kinds of citation it kept."""
+
+    kinds = {citation[:1] for citation in citations}
+    if kinds == {"C"}:
+        return "documents"
+    if kinds == {"W"}:
+        return "web"
+    if kinds == {"C", "W"}:
+        return "documents_and_web"
+    return "none"
